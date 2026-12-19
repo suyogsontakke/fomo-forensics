@@ -1,0 +1,712 @@
+{
+  "benchmark_id": "bench_88c543b16401",
+  "created_at": "2026-12-19T09:27:45.018999Z",
+  "suite": "cyber01_v2",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "repetitions": 3,
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "cpu_count": 8,
+    "engine_revision": "fomo-engine-1.0.0",
+    "langgraph": "1.3.5",
+    "networkx": "3.7",
+    "pandas": "3.1.2",
+    "llm": "none"
+  },
+  "definitions": "Matched benchmark (PRD page 8): baseline (L + basic archive) vs full four-role task force.\n\nSame fixtures, gate, tools, hardware and time limit; no LLM; fresh isolated workspace per trial; serial trials;\nalternating order. Every metric is computed from recorded observations. Definitions:\n- completion: both the v1 run and the post-R05 v2 run reach status 'completed'. Denominator: trials.\n- latency: wall time from run submission to terminal status, per run (v1 and v2). Percentile: nearest-rank.\n- citation accuracy: findings whose cited IDs all exist in the pinned version AND whose claim equals the claim\n  recomputed from those records / all findings produced.\n- alternatives coverage: findings with >= 1 alternative / all findings.\n- revision pass: after releasing R05, a v2 finding cites R05 in a 'plausible' alternative while keeping T01-T04, and\n  the v1 report is byte-identical. Denominator: trials.\n- gate: checks, denials and gate time from the gate's own counters.",
+  "metrics": {
+    "baseline": {
+      "trials": 9,
+      "runs": 18,
+      "completion_rate": {
+        "num": 9,
+        "den": 9
+      },
+      "latency_ms_median": 21.98,
+      "latency_ms_p95": 32.15,
+      "latency_samples": 18,
+      "citation_accuracy": {
+        "num": 18,
+        "den": 18
+      },
+      "alternatives_coverage": {
+        "num": 0,
+        "den": 18
+      },
+      "revision_pass_rate": {
+        "num": 0,
+        "den": 9
+      },
+      "failures": 0,
+      "gate_checks": 144,
+      "gate_denials": 0,
+      "gate_ms_total": 49.34
+    },
+    "full": {
+      "trials": 9,
+      "runs": 18,
+      "completion_rate": {
+        "num": 9,
+        "den": 9
+      },
+      "latency_ms_median": 31.45,
+      "latency_ms_p95": 45.2,
+      "latency_samples": 18,
+      "citation_accuracy": {
+        "num": 18,
+        "den": 18
+      },
+      "alternatives_coverage": {
+        "num": 18,
+        "den": 18
+      },
+      "revision_pass_rate": {
+        "num": 9,
+        "den": 9
+      },
+      "failures": 0,
+      "gate_checks": 306,
+      "gate_denials": 0,
+      "gate_ms_total": 106.25
+    }
+  },
+  "observations": [
+    {
+      "mode": "baseline",
+      "seed": 42,
+      "completed": true,
+      "latency_ms": [
+        19.5,
+        24.45
+      ],
+      "runs": [
+        {
+          "run_id": "run_e9babd246479",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_54c3741baca1",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 5.306,
+      "trial": 1,
+      "repetition": 1,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 42,
+      "completed": true,
+      "latency_ms": [
+        29.34,
+        32.82
+      ],
+      "runs": [
+        {
+          "run_id": "run_60528f2c0ca1",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_31cda35c317f",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 13.104,
+      "trial": 1,
+      "repetition": 1,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 42,
+      "completed": true,
+      "latency_ms": [
+        30.1,
+        33.16
+      ],
+      "runs": [
+        {
+          "run_id": "run_4d1664b88af8",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_890960502f46",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 11.756,
+      "trial": 2,
+      "repetition": 2,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 42,
+      "completed": true,
+      "latency_ms": [
+        18.64,
+        24.76
+      ],
+      "runs": [
+        {
+          "run_id": "run_1a31b470eeb0",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_5c2904ee4989",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 5.102,
+      "trial": 2,
+      "repetition": 2,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 42,
+      "completed": true,
+      "latency_ms": [
+        17.69,
+        31.95
+      ],
+      "runs": [
+        {
+          "run_id": "run_b031ff1bf492",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_3909563efa1c",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 6.319,
+      "trial": 3,
+      "repetition": 3,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 42,
+      "completed": true,
+      "latency_ms": [
+        25.26,
+        31.05
+      ],
+      "runs": [
+        {
+          "run_id": "run_c0c99c7e317d",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_274c4ad4df53",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 11.065,
+      "trial": 3,
+      "repetition": 3,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 43,
+      "completed": true,
+      "latency_ms": [
+        22.92,
+        36.22
+      ],
+      "runs": [
+        {
+          "run_id": "run_02830580dba8",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_2956deca0463",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 10.38,
+      "trial": 4,
+      "repetition": 1,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 43,
+      "completed": true,
+      "latency_ms": [
+        17.25,
+        32.15
+      ],
+      "runs": [
+        {
+          "run_id": "run_747c7e9b98f1",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_bca3d5354d33",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 5.534,
+      "trial": 4,
+      "repetition": 1,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 43,
+      "completed": true,
+      "latency_ms": [
+        17.71,
+        28.58
+      ],
+      "runs": [
+        {
+          "run_id": "run_47432e312462",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_f5afd1973a1f",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 5.487,
+      "trial": 5,
+      "repetition": 2,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 43,
+      "completed": true,
+      "latency_ms": [
+        24.59,
+        32.16
+      ],
+      "runs": [
+        {
+          "run_id": "run_e1dc6d1299b4",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_1766e8d78cf4",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 10.468,
+      "trial": 5,
+      "repetition": 2,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 43,
+      "completed": true,
+      "latency_ms": [
+        41.07,
+        45.2
+      ],
+      "runs": [
+        {
+          "run_id": "run_1b2ff1f10b85",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_4c7005e3a487",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 17.771,
+      "trial": 6,
+      "repetition": 3,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 43,
+      "completed": true,
+      "latency_ms": [
+        19.22,
+        24.65
+      ],
+      "runs": [
+        {
+          "run_id": "run_60b25622ae7b",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_59b5ba0d9423",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 5.174,
+      "trial": 6,
+      "repetition": 3,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 44,
+      "completed": true,
+      "latency_ms": [
+        18.85,
+        25.58
+      ],
+      "runs": [
+        {
+          "run_id": "run_8c5fecfdf001",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_33214c058596",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 6.227,
+      "trial": 7,
+      "repetition": 1,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 44,
+      "completed": true,
+      "latency_ms": [
+        25.52,
+        31.86
+      ],
+      "runs": [
+        {
+          "run_id": "run_92bf5390c65a",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_d128f6975a1c",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 10.932,
+      "trial": 7,
+      "repetition": 1,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 44,
+      "completed": true,
+      "latency_ms": [
+        23.63,
+        31.98
+      ],
+      "runs": [
+        {
+          "run_id": "run_49066501a9a3",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_073e55e8bf6a",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 10.496,
+      "trial": 8,
+      "repetition": 2,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 44,
+      "completed": true,
+      "latency_ms": [
+        17.3,
+        24.67
+      ],
+      "runs": [
+        {
+          "run_id": "run_db3af354055b",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_7d52cf403728",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 5.038,
+      "trial": 8,
+      "repetition": 2,
+      "order": [
+        "full",
+        "baseline"
+      ]
+    },
+    {
+      "mode": "baseline",
+      "seed": 44,
+      "completed": true,
+      "latency_ms": [
+        18.33,
+        25.76
+      ],
+      "runs": [
+        {
+          "run_id": "run_fe429d7cb026",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_8cb0ca2e53c4",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 0,
+      "revision_pass": false,
+      "failures": 0,
+      "gate_checks": 16,
+      "gate_denials": 0,
+      "gate_ms": 5.158,
+      "trial": 9,
+      "repetition": 3,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    },
+    {
+      "mode": "full",
+      "seed": 44,
+      "completed": true,
+      "latency_ms": [
+        23.41,
+        34.19
+      ],
+      "runs": [
+        {
+          "run_id": "run_2a04aa41ee90",
+          "status": "completed",
+          "error_code": null
+        },
+        {
+          "run_id": "run_a3472ae3b8cb",
+          "status": "completed",
+          "error_code": null
+        }
+      ],
+      "findings": 2,
+      "citations_ok": 2,
+      "with_alternatives": 2,
+      "revision_pass": true,
+      "failures": 0,
+      "gate_checks": 34,
+      "gate_denials": 0,
+      "gate_ms": 10.283,
+      "trial": 9,
+      "repetition": 3,
+      "order": [
+        "baseline",
+        "full"
+      ]
+    }
+  ],
+  "limitations": "9 matched trial pair(s) on one machine; small samples, so percentiles are indicative only. Latency includes SQLite writes in a temporary workspace."
+}

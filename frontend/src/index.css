@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* FOMO palette: charcoal navigation, ivory dossiers, muted crimson evidence threads, restrained cyan selection.
+   System fonts only (offline; no remote fonts). */
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", Menlo, monospace;
+
+  --color-coal-950: #0f1013;
+  --color-coal-900: #16171b;
+  --color-coal-850: #1b1d22;
+  --color-coal-800: #22252b;
+  --color-coal-700: #2e323a;
+  --color-coal-600: #454a54;
+  --color-coal-400: #8a909c;
+  --color-coal-300: #b3b8c2;
+  --color-coal-200: #d6d9de;
+
+  --color-ivory-50: #fbf8f1;
+  --color-ivory-100: #f3eddf;
+  --color-ivory-200: #e8dfca;
+  --color-ivory-300: #d6c9ab;
+  --color-ink: #24211c;
+  --color-ink-soft: #5b544a;
+
+  --color-crimson-700: #7d2328;
+  --color-crimson-600: #9a2f35;
+  --color-crimson-500: #b4444a;
+  --color-crimson-300: #d98c8f;
+
+  --color-cyan-300: #8be3e8;
+  --color-cyan-400: #5fd0d8;
+  --color-cyan-600: #23959e;
+
+  --color-amber-400: #d9a441;
+  --color-moss-400: #7fb685;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-coal-900 text-coal-200 font-sans antialiased;
+  font-size: 15px;
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible { outline: 2px solid var(--color-cyan-400); outline-offset: 2px; }
+button, a, input, select, textarea, [tabindex] { -webkit-tap-highlight-color: transparent; }
+
+.mono { font-family: var(--font-mono); font-variant-ligatures: none; }
+
+/* Ivory dossier card */
+.dossier {
+  background: var(--color-ivory-100);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ivory-300);
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 8px 24px -12px rgba(0,0,0,.6);
+}
+
+/* Angular HUD frame for the inspector (cut corners) */
+.hud {
+  --cut: 14px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  background: linear-gradient(180deg, rgba(95,208,216,.06), rgba(95,208,216,.015));
+  border: 1px solid rgba(95,208,216,.35);
+}
+
+.monitor {
+  background: var(--color-coal-850);
+  border: 1px solid var(--color-coal-700);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.02);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+
+/* React Flow on the evidence board: keep the corkboard calm and the threads crimson */
+.react-flow__edge-path { stroke: var(--color-crimson-600); }
+.react-flow__attribution { display: none; }
+
+@media print {
+  nav, .no-print { display: none !important; }
+  body { background: white; color: black; }
+}
+
+/* Status colours on ivory dossiers need darker tones for contrast (>= 4.5:1). */
+.dossier .text-moss-400 { color: #2f6b37; }
+.dossier .text-amber-400 { color: #7a4f00; }
+.dossier .text-crimson-300 { color: #7d2328; }
+.dossier .text-coal-300, .dossier .text-coal-200 { color: #3a352d; }

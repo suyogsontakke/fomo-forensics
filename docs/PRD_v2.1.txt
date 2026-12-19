@@ -1,0 +1,405 @@
+KIRA TRACE / L TASK FORCE                                       CYBER-01 | CONCISE PRD v2.1
+
+01 / PRODUCT & ARCHITECTURE
+
+KIRA TRACE
+
+CryptoForensics • Agentic AI investigation workspace
+
+Problem. Hundreds of transfers can hide meaningful relationships, while shared exchanges and incomplete histories
+can make legitimate payments look suspicious.
+
+Solution. Four specialised agents trace fictional transfers, test alternative explanations, verify supporting records and
+revise findings when evidence changes. A human analyst reviews the report. Signed agent passports enforce scoped
+permissions and record contributions.
+
+Essential product requirements
+
+Capability                   Acceptance condition
+Trace & reconstruct
+Evidence-backed findings     Preserve direction, amount, time and unique transaction IDs; select wallet and time
+Adaptive investigation       scope.
+Trust & analyst review
+Evaluation                   Each claim includes source record IDs, alternative explanations, uncertainty and
+                             agent provenance.
+
+                             New evidence creates a new dataset version and run; previous reports remain
+                             unchanged.
+
+                             Verify each agent’s passport and capability before tool use; only authorised analyst
+                             accepts/returns findings.
+
+                             Show actual standard checks and baseline/full comparison, not fabricated risk or
+                             performance scores.
+
+System architecture                   FastAPI                   LangGraph
+
+  React / Vite                        Auth, validation, REST    Orchestrates four agents
+
+  Authenticated case UI
+
+SQLite                                NetworkX / pandas         Passport gateway
+
+Cases, versions, audit                Graph and evidence tools  Signature + scope checks
+
+Data flow: React → FastAPI → LangGraph → passport-gated tools → SQLite → findings and report. UI polls ordered
+events; one backend worker for local use.
+
+Scope: Three fictional scenarios, four agents, 25 API operations, three investigation views and passport bureau. No real
+wallet attribution, enforcement or paid API requirement.
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION                                                      01 / 08
+KIRA TRACE / L TASK FORCE                                                   CYBER-01 | CONCISE PRD v2.1
+
+02 / AGENT ORCHESTRATION
+
+Agent task force & flow
+
+Agent / passport  Work and outputs                                          Permitted scopes
+L                 Trace transfers, compute patterns; emit candidates and
+KT-L-001          source IDs.                                               graph.read
+                                                                            records.read
+Light             Challenge candidates; emit legitimate alternatives and    candidates.write
+KT-LIGHT-002      supporting IDs or untested status.
+                                                                            records.read
+Near              Recompute facts, verify citations, preserve uncertainty;  candidates.read
+KT-NEAR-003       request bounded retry.                                    alternatives.write
+
+Watari            Commit report, provenance, history and audit; no          records.read
+KT-WATARI-004     source edits or review approval.                          candidates.read
+                                                                            alternatives.read
+                                                                            findings.verify
+                                                                            retry.request
+
+                                                                            findings.read
+                                                                            reports.write
+                                                                            audit.append
+
+LangGraph agent workflow
+
+  1 / Analyst + preflight
+   Authenticate owner; validate scope and pin dataset / passport revisions.
+
+  2 / L
+   Build graph, trace time-ordered paths and collect candidate evidence.
+
+  3 / Light
+   Test legitimate explanations and contradictions.
+
+  4 / Near
+   Verify facts and IDs; retain unknowns; retry L at most twice.
+
+  5 / Watari
+   Commit verified findings, report and audit atomically.
+
+  6 / Human review
+   Accept or return latest completed report; never an automated verdict.
+
+Failure path: Denied tool, timeout or unresolved verification → failed run with reason and audit; no verified report. Revision:
+release R05 → new version and run; preserve historical findings and passport stamps.
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION                                                            02 / 08
+KIRA TRACE / L TASK FORCE                                      CYBER-01 | CONCISE PRD v2.1
+
+03 / IDENTITY AND DATA MODEL
+
+Agent passports & evidence
+
+Each passport is an Ed25519-signed JWS. Use PyJWT[crypto] / cryptography; separate signing key from analyst
+JWT. Default validity: 30 days. Issue, rotate and revoke through operator CLI.
+
+iss, aud, sub, passport_id, revision, jti, role, team,
+capabilities, mode, policy_version, engine_revision, iat, exp
+
+Runtime gate: trusted agent context → verify signature, algorithm, issuer/audience and expiry → check current registry
+revision, active status and policy → enforce case/run/version and capability → execute bounded tool → append audit
+stamp. Deny before execution; fail run with PASSPORT_DENIED. Historical signatures and current eligibility are separate.
+
+Audit stamp: agent, passport ID/revision, capability, decision, source record IDs, timestamp, sequence and reason. Retain
+public keys for historical verification; private keys outside Git. Browser cannot issue/revoke.
+
+Synthetic transaction fixture
+
+Record  Direction / context                              Time / amount
+T01     W-A → W-H                                        13:00 UTC / 100 TXU
+T02     W-B → W-H                                        13:05 UTC / 101 TXU
+T03     W-C → W-H                                        13:09 UTC / 99 TXU
+T04     W-H → W-Z                                        14:00 UTC / 250 TXU
+R05     W-H routine payment processor context            Released in version 2
+
+Seed reproducible fixtures: shared_payment_hub, missing_history, normal_payments (100–300 transfers). Store integer
+minor units, UTC timestamps, fictional IDs. MultiDiGraph keyed by tx ID; max 3 hops, 100 paths, 168-hour window; strictly
+increasing timestamps, ties ambiguous. Do not infer ownership or identical funds from connectivity.
+
+Finding contract
+
+{"finding_id":"F-01", "dataset_version":2,
+ "claim":"Three transfers into W-H; 250 TXU to W-Z",
+ "record_ids":["T01","T02","T03","T04"],
+ "alternatives":[{"claim":"Routine payment processing",
+     "record_ids":["R05"],"status":"plausible"}],
+ "uncertainty":["Outgoing purpose unknown"],
+ "status":"supported_observation", "provenance":[...]}
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION                                            03 / 08
+KIRA TRACE / L TASK FORCE                                        CYBER-01 | CONCISE PRD v2.1
+
+04 / API V1.2 • 25 OPERATIONS
+
+REST API catalogue
+
+Base: http://127.0.0.1:8000/api | OpenAPI: /docs, /openapi.json
+
+Method  Relative path                                            Purpose
+POST    /auth/register                                           Invite registration
+POST    /auth/login                                              Analyst JWT
+GET     /auth/me                                                 Current identity
+POST    /auth/logout                                             Revoke session
+GET     /health (origin, not /api)                               DB, engine, registry
+GET     /cases                                                   List owned cases
+POST    /cases                                                   Create seeded case
+GET     /cases/{id}/graph                                        Versioned graph
+GET     /cases/{id}/records                                      Evidence lookup
+POST    /cases/{id}/investigate                                  Run scoped investigation
+GET     /cases/{id}/runs                                         Run history
+GET     /cases/{id}/runs/{run_id}                                Status and scope
+GET     /cases/{id}/findings                                     Findings and provenance
+POST    /cases/{id}/evidence                                     Reveal evidence + rerun
+POST    /cases/{id}/review                                       Accept / return
+GET     /cases/{id}/report                                       JSON or HTML report
+GET     /cases/{id}/events                                       Ordered event stream (poll)
+POST    /evaluations/standard                                    Execute acceptance suite
+GET     /evaluations/{id}                                        Stored evaluation
+POST    /benchmarks                                              Baseline/full comparison
+GET     /benchmarks/{id}                                         Stored benchmark
+GET     /agents                                                  List four agents
+GET     /agents/{agent_id}/passport                              Passport + eligibility
+POST    /agents/passports/verify                                 Verify signed JWS
+GET     /cases/{id}/runs/{run_id}/passports                      Historical passports + stamps
+
+All routes use /api except /health. Register, login and health are public; others require analyst Bearer token. Success: 201
+create/register, 204 logout, 200 other operations; health 503 if unhealthy.
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION                                                                                          04 / 08
+KIRA TRACE / L TASK FORCE                                               CYBER-01 | CONCISE PRD v2.1
+
+05 / INTEGRATION
+
+API contracts & frontend client
+
+Operation                  Request / response essentials
+Register / login
+Create / graph / records   {username,password,invite_code} / {username,password}; returns access_token, token_type,
+                           expires_in=3600 on login.
+Investigate
+Run / evidence / events    {scenario:"shared_payment_hub",seed:42}; graph?version=1;
+Review / report            records?version=1&ids=T01&ids=T02. Return case_id, dataset_version; graph nodes/edges
+Passport verify            and missing_ids from records.
+Evaluation / benchmark
+                           {wallet:"W-H",start_utc,end_utc,expected_version:1} → run_id, status, dataset_version,
+                           error_code if failed.
+
+                           findings?run_id=...; events?run_id=...&after_seq=0. Evidence
+                           {fixture_id:"R05",expected_version:1} → new version, run_id, status, duplicate.
+
+                           {run_id,decision:"accept"|"return",note}; report?run_id=...&format=json|html. Historical report
+                           read-only.
+
+                           {signed_jws:"..."} → signature_valid, authorized, status, reason_code, checked_at. Historical
+                           route returns snapshots/stamps.
+
+                           {suite:"cyber01_v2",seed:42}; benchmark {suite:"cyber01_v2",seeds:[42,43,44],repetitions:3}.
+                           Return stored IDs + measured metrics.
+
+Error contract: {"error":{"code":"STALE_VERSION","message":"Refresh case","details":{}},"request_id":"..."}. 401 clear
+token/cache and redirect; 403 deny; 404 absent/other owner; 409 reload version/run; 413/422 validate input; 429 backoff;
+503 service unavailable. Send X-Request-ID.
+
+Idempotency: UUID Idempotency-Key on create, investigate, evidence, review, evaluation and benchmark. Same key/body
+replays; changed body or in-flight duplicate → 409.
+
+Minimal client | src/api/client.ts
+
+let token = "";
+export const setToken = (t: string) => { token = t; };
+export async function api<T>(path: string, method="GET",
+
+   body?: unknown, key?: string): Promise<T> {
+   const headers: Record<string,string> = {};
+   if (token) headers.Authorization = `Bearer ${token}`;
+   if (body !== undefined) headers["Content-Type"]="application/json";
+   if (key) headers["Idempotency-Key"] = key;
+   const r = await fetch("/api"+path,{method,headers,
+
+       body: body===undefined ? undefined : JSON.stringify(body)});
+   if (r.status===401) setToken("");
+   if (!r.ok) throw {status:r.status,data:await r.json()};
+   return (r.status===204 ? null : await r.json()) as T;
+}
+
+TanStack Query: key by case/version/run; poll every second while running, invalidate after R05. Use /health directly and
+response.text() for HTML. Keep token in memory; auth guard handles 401.
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION                                                                                      05 / 08
+KIRA TRACE / L TASK FORCE             CYBER-01 | CONCISE PRD v2.1
+
+06 / USER EXPERIENCE
+
+Frontend & visual references
+
+                                                             Mission Control / Watch Dogs 2
+
+                                                                           /cases
+                                                                    Monitor-wall dashboard, mission briefs, create/select cases,
+                                                                    health and agent progress. React + Tailwind + Motion.
+
+                                      Holographic Inspector / Psycho-Pass
+
+                                      /cases/:id
+                                      Cyan angular HUD, wallet dossier, graph, replay, scope form and
+                                      passport scanner. Cytoscape.js + Motion.
+
+                                      Evidence Board / Detective Conan
+
+                                      /cases/:id/evidence
+                                      Pinned evidence cards, red threads, alternatives, reveal R05 and
+                                      compare versions. React Flow + CSS.
+
+Supporting pages & shared UI
+
+/login, /register: invite-based authentication. /agents, /agents/:agentId: passport cards, signature/eligibility scan,
+capability list, expiry and revision. /cases/:id/runs/:runId: events and passport stamps. /cases/:id/findings,
+/cases/:id/report: evidence drawer, review and export. /evaluation, /benchmark: measured checks and charts.
+
+Shared KIRA TRACE charcoal, ivory and crimson navigation; original Death Note-inspired agent artwork. Real data only;
+loading, empty, error, stale and reduced-motion states. Screenshots are design references.
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION  06 / 08
+KIRA TRACE / L TASK FORCE                                            CYBER-01 | CONCISE PRD v2.1
+
+07 / IMPLEMENTATION STRUCTURE
+
+Code structure & backend
+
+kira-trace/
+
+backend/
+
+__init__.py main.py config.py db.py schemas.py workflow.py
+
+routes/      auth.py cases.py agents.py evaluation.py benchmarks.py
+
+agents/      l.py light.py near.py watari.py
+
+services/    graph.py patterns.py records.py reports.py
+
+             run_service.py auth_service.py idempotency.py
+
+             evaluation.py benchmark.py
+
+passports/ __init__.py __main__.py issuer.py registry.py gate.py
+
+fixtures/    shared_payment_hub.json missing_history.json
+
+             normal_payments.json generator.py
+
+migrations/ tests/ requirements.txt
+
+frontend/
+
+public/assets/
+
+src/
+
+main.tsx app/ api/ auth/
+
+pages/       Login Register MissionControl Inspector EvidenceBoard
+
+             RunDetail Findings Report Evaluation Benchmark
+
+             AgentBureau AgentPassport
+
+features/ mission/ inspector/ evidence/ review/ evaluation/
+
+             passports/
+
+components/ hooks/ styles/ tests/
+
+e2e/ vite.config.ts package.json package-lock.json
+
+docs/ data/ .env.example .gitignore README.md
+
+SQLite logical schema                   Persisted data / constraints
+                                        Unique username, Argon2 hash, session jti/expiry/revocation; case owner,
+  Tables                                scenario, seed, current version.
+  users, sessions, cases                Unique per-case IDs; direction, integer amount, UTC time, introduced_version.
+                                        Pinned version, scope, status/error, claim, source IDs, alternatives, uncertainty
+  wallets, transactions, records        and ordered events.
+  runs, findings, events                Immutable report snapshots; append-only analyst decision and timestamp.
+                                        Registry revisions/JWS, historical credential snapshots and ordered tool audit.
+  reports, reviews
+  agent_passports, run_passports,       Request hash/result and measured suite/engine/fixture metrics.
+  passport_stamps
+  idempotency, evaluations, benchmarks
+
+Backend rules: WAL + foreign keys; one active run per case, one global benchmark. Reserve run atomically; release lock
+during bounded analysis; commit report and completion together. Reconcile interrupted runs at startup. Auth/ownership
+enforced server-side.
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION                                 07 / 08
+KIRA TRACE / L TASK FORCE                                         CYBER-01 | CONCISE PRD v2.1
+
+08 / RELEASE REQUIREMENTS
+
+Test, deploy & hand off
+
+Standard evaluation & benchmark
+
+12 checks: citation/numeric accuracy; complete finding fields; R05 revision + immutable old report; ordered paths;
+parallel/duplicate records; missing-history uncertainty; owner/stale review; deterministic seed; valid passport;
+tampered/expired/revoked denial; cross-case/capability denial; historical passport lineage.
+
+Compare baseline L + basic archive vs full task force with same seed, tools, gate, hardware, time limits and no LLM. Serial
+trials, alternate order, fresh fixtures; 1–3 seeds/repeats. Record completion, median/p95 latency, citation accuracy,
+alternatives coverage, revision pass rate, failures, gate checks/denials/time. Target 12/12; report actual metrics only.
+
+Local configuration & deployment
+
+   # .env.example (set real secrets outside Git)
+   DB_PATH=data/kira.db
+   JWT_SECRET=<random-secret>
+   INVITE_CODE=<private-code>
+   CORS_ORIGINS=http://localhost:5173
+   PASSPORT_KEY_DIR=<private-directory-outside-repo>
+   PASSPORT_ISSUER=kira-trace-agent-issuer
+   PASSPORT_AUDIENCE=kira-trace-runtime
+   PASSPORT_TTL_DAYS=30
+   PASSPORT_POLICY_VERSION=1
+   ENABLE_OLLAMA=false
+
+py -3.12 -m venv .venv                                      8000
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r backend/requirements.txt
+# Copy .env.example to .env and configure secrets first
+python -m backend.passports init
+python -m pytest backend/tests -q
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m uvicorn backend.main:app --host 127.0.0.1 --port
+
+Dev: npm --prefix frontend run dev; proxy /api and /health. Production: serve frontend/dist with SPA fallback after API routes.
+Optional temporary HTTPS: cloudflared tunnel --url http://127.0.0.1:8000. Disable public registration/docs, enforce auth/rate
+limits and expose fictional data only. Local software/API cost: ₹0 on existing hardware; permanent free hosting not guaranteed.
+
+Handoff checklist & references
+
+README, .env.example, pinned dependencies, migrations, deterministic fixtures, OpenAPI, tests, measured results,
+backup/reset instructions and original assets. Keep DB and keys out of Git.
+
+Official docs: FastAPI · LangGraph · NetworkX · pandas · Cytoscape.js · React Flow · Vite · Ed25519 JOSE · PyJWT · Quick Tunnel.
+
+Source: TECHNEX’26 Round 2 problem statement CYBER-01 (p. 8); KIRA TRACE PRD v2.0 and user-provided UI references. Proposed
+specification, not tested implementation.
+
+TECHNEX’26 / SYNTHETIC INVESTIGATION                              08 / 08
+

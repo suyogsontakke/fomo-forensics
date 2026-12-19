@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.product_short }} report — case {{ r.case.case_id }} run {{ r.run.run_id }}</title>
+<style>
+  :root { --ink:#1d1b19; --ivory:#f6f1e6; --crimson:#8e1b24; --muted:#6b645a; --line:#d8cfbf; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ivory); color: var(--ink); font: 15px/1.5 Georgia, "Times New Roman", serif; }
+  header { background: #1b1c1f; color: var(--ivory); padding: 20px 32px; border-bottom: 4px solid var(--crimson); }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .04em; }
+  header p { margin: 4px 0 0; color: #c9c2b4; font-size: 13px; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 32px 48px; }
+  h2 { font-size: 18px; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-top: 28px; }
+  h3 { font-size: 16px; margin: 0 0 6px; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 13px; }
+  .badge { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; font-size: 12px;
+           font-family: Consolas, monospace; text-transform: uppercase; letter-spacing: .05em; }
+  .finding { background: #fffdf8; border: 1px solid var(--line); border-left: 4px solid var(--crimson); padding: 14px 16px; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  th, td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; font-size: 13px; }
+  th { background: #efe8da; }
+  .muted { color: var(--muted); }
+  .statement { border: 1px dashed var(--crimson); padding: 10px 14px; margin-top: 24px; }
+  @media print { header { background: none; color: var(--ink); } body { background: #fff; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ r.product }}</h1>
+  <p>{{ "Baseline (unverified) archive" if r.report_type == "baseline" else "Verified investigation report" }} ·
+     case <span class="mono">{{ r.case.case_id }}</span> · run <span class="mono">{{ r.run.run_id }}</span> ·
+     dataset version {{ r.scope.dataset_version }} · generated {{ r.generated_at }}</p>
+</header>
+<main>
+  <h2>Scope</h2>
+  <p>Wallet <code>{{ r.scope.wallet }}</code>, {{ r.scope.start_utc }} to {{ r.scope.end_utc }} (UTC).
+     Scenario <code>{{ r.case.scenario }}</code>, seed {{ r.case.seed }}.</p>
+  <p>Observed in scope: {{ r.observed.inbound_count }} inbound ({{ r.observed.inbound_minor | amount }}),
+     {{ r.observed.outbound_count }} outbound ({{ r.observed.outbound_minor | amount }}).
+     Paths traced: {{ r.observed.paths | length }}{% if r.observed.paths_truncated %} (search truncated at limit){% endif %}.</p>
+
+  <h2>Findings</h2>
+  {% if not r.findings %}
+  <p>No review-worthy pattern was found in this scope. This is a valid outcome.</p>
+  {% endif %}
+  {% for f in r.findings %}
+  <section class="finding">
+    <h3>{{ f.finding_id }} <span class="badge">{{ f.status | replace("_", " ") }}</span></h3>
+    <p>{{ f.claim }}</p>
+    <table>
+      <tr><th>Record</th><th>From</th><th>To</th><th>Amount</th><th>UTC</th></tr>
+      {% for t in f.facts.inbound + f.facts.outbound %}
+      <tr><td class="mono">{{ t.tx_id }}</td><td class="mono">{{ t.from_wallet }}</td><td class="mono">{{ t.to_wallet }}</td>
+          <td class="mono">{{ t.amount_minor | amount }}</td><td class="mono">{{ t.timestamp_utc }}</td></tr>
+      {% endfor %}
+    </table>
+    <p><strong>Alternatives</strong></p>
+    <ul>
+      {% for a in f.alternatives %}
+      <li>{{ a.claim }} — <span class="badge">{{ a.status }}</span>
+        {% if a.record_ids %} cites <span class="mono">{{ a.record_ids | join(", ") }}</span>{% endif %}.
+        <span class="muted">{{ a.rationale }} Distinguishing evidence: {{ a.distinguishing_evidence }}</span></li>
+      {% else %}<li class="muted">None recorded.</li>
+      {% endfor %}
+    </ul>
+    <p><strong>Uncertainty</strong></p>
+    <ul>{% for u in f.uncertainty %}<li>{{ u }}</li>{% else %}<li class="muted">None recorded.</li>{% endfor %}</ul>
+    <p><strong>Provenance</strong></p>
+    <ul>{% for p in f.provenance %}<li><span class="mono">{{ p.passport_id }} rev {{ p.revision }}</span> — {{ p.action }}</li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
+
+  <h2>Agent passports pinned for this run</h2>
+  <table>
+    <tr><th>Agent</th><th>Passport</th><th>Revision</th><th>Capabilities</th></tr>
+    {% for p in r.passports %}
+    <tr><td>{{ p.name }}</td><td class="mono">{{ p.passport_id }}</td><td class="mono">{{ p.revision }}</td>
+        <td class="mono">{{ p.capabilities | join(", ") }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted">Gate checks: {{ r.gate.checks }} · allowed {{ r.gate.allowed }} · denied {{ r.gate.denied }}.</p>
+
+  <p class="statement">{{ r.statement }}</p>
+</main>
+</body>
+</html>

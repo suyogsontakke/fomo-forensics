@@ -1,0 +1,193 @@
+{
+  "evaluation_id": "eval_41b7dd3a8bcb",
+  "created_at": "2026-12-19T09:27:29.588169Z",
+  "suite": "cyber01_v2",
+  "seed": 42,
+  "passed": 12,
+  "total": 12,
+  "checks": [
+    {
+      "id": "C01",
+      "name": "Citation and numeric accuracy",
+      "duration_ms": 528.3,
+      "expected": "Every cited ID exists in the pinned version; every number in each claim recomputes from the cited records; a changed amount changes the claim; an excluded window removes the finding.",
+      "actual": "1 finding(s), 0 citation/number mismatch(es); changed-amount claim: 3 transfers into W-H totalling 300.50 TXU between 13:00 and 13:09 UTC on 2026-03-14; later: 250 TXU from W-H to W-Z at 14:00 UTC.; excluded-window findings citing T01-T03: 0",
+      "passed": true,
+      "evidence": {
+        "run_id": "run_5918e857f8e0",
+        "mismatches": []
+      }
+    },
+    {
+      "id": "C02",
+      "name": "Complete findings, alternatives, unknowns and provenance",
+      "duration_ms": 89.8,
+      "expected": "Each finding has id, version, claim, record IDs, alternatives with status, uncertainty, status and provenance from all four agents.",
+      "actual": "1 finding(s); 0 problem(s)",
+      "passed": true,
+      "evidence": {
+        "problems": []
+      }
+    },
+    {
+      "id": "C03",
+      "name": "R05 revision and byte-identical historical report",
+      "duration_ms": 137.1,
+      "expected": "R05 invisible in v1; release creates v2 and a distinct run; v2 alternative cites R05 as plausible with T01-T04 still attached; v1 report byte-identical; repeat release is a duplicate.",
+      "actual": "v1 hides R05: True; v2 run run_f6be87dd5b51; R05 alternative statuses ['plausible']; v1 report unchanged: True; repeat release duplicate=True; versions=2; runs=2",
+      "passed": true,
+      "evidence": {
+        "v1_sha256": "6ea432f7564679136a195ebad28d2a8a74f62383ef045354bc4c4c187440035e",
+        "v1_sha256_after": "6ea432f7564679136a195ebad28d2a8a74f62383ef045354bc4c4c187440035e"
+      }
+    },
+    {
+      "id": "C04",
+      "name": "Time-ordered paths including tied timestamps",
+      "duration_ms": 42.5,
+      "expected": "Paths strictly time-ordered; tied timestamps flagged and never chained; <=3 hops; exactly 100 paths untruncated, 101 truncated; 168 h window accepted, 168 h + 1 s rejected.",
+      "actual": "3 hub paths ordered=True; tie flagged=True chained=False; max hops 3; 100 paths truncated=False; 101 paths truncated=True returned=100; 168h ok=True; 168h+1s rejected=True",
+      "passed": true,
+      "evidence": {
+        "hub_paths": [
+          [
+            "T01",
+            "T04",
+            "T05"
+          ],
+          [
+            "T02",
+            "T04",
+            "T05"
+          ],
+          [
+            "T03",
+            "T04",
+            "T05"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "C05",
+      "name": "Preserved parallel transfers and rejected duplicates",
+      "duration_ms": 86.6,
+      "expected": "Parallel transfers (distinct IDs, same fields) kept as separate keyed edges; duplicate IDs rejected by the fixture validator and the database.",
+      "actual": "T900/T901 preserved=True; parallel groups=[['T900', 'T901']]; validator rejects duplicate=True; database rejects duplicate=True",
+      "passed": true,
+      "evidence": {}
+    },
+    {
+      "id": "C06",
+      "name": "Missing-history uncertainty",
+      "duration_ms": 184.4,
+      "expected": "missing_history: finding keeps G01 as stated uncertainty and a plausible earlier-balance alternative; normal_payments: valid completed run with no review-worthy pattern.",
+      "actual": "missing_history completed, 1 finding(s), G01 uncertainty lines=1; normal_payments completed with 0 finding(s)",
+      "passed": true,
+      "evidence": {
+        "uncertainty": [
+          "Purpose of the outgoing transfer(s) M03 is unknown.",
+          "The records show connectivity only; they do not show that the same funds moved onward, that the senders are related, or common control.",
+          "G01: The source archive has no records for W-M before 2026-03-12 00:00 UTC; earlier activity is unknown.",
+          "The source of 250 TXU sent by W-M is not visible in the available records."
+        ]
+      }
+    },
+    {
+      "id": "C07",
+      "name": "Owner-only review and stale review rejection",
+      "duration_ms": 138.1,
+      "expected": "Other analyst gets 404; reviewing the superseded v1 run is 409 STALE_REVIEW; the current run accepts; reviews are append-only; snapshots unchanged.",
+      "actual": "other owner: 404 NOT_FOUND; stale review: 409 STALE_REVIEW; current review: accept; append-only: True; v1 snapshot unchanged: True",
+      "passed": true,
+      "evidence": {
+        "other_owner": "404 NOT_FOUND",
+        "stale": "409 STALE_REVIEW",
+        "append_only": true
+      }
+    },
+    {
+      "id": "C08",
+      "name": "Deterministic seeded results",
+      "duration_ms": 202.1,
+      "expected": "Same scenario+seed gives byte-identical fixtures and identical findings (excluding run IDs and timestamps); a different seed gives different fixtures.",
+      "actual": "fixtures identical=True; findings identical=True; seed+1 differs=True",
+      "passed": true,
+      "evidence": {}
+    },
+    {
+      "id": "C09",
+      "name": "Valid passport accepted for the correct action",
+      "duration_ms": 52.7,
+      "expected": "Active L passport verifies and authorizes graph.read for its pinned run; the tool executes.",
+      "actual": "signature_valid=True authorized=True; gate=ALLOWED; executed=True",
+      "passed": true,
+      "evidence": {}
+    },
+    {
+      "id": "C10",
+      "name": "Tampered, expired and revoked passports denied before execution",
+      "duration_ms": 82.9,
+      "expected": "Tampered, alg=none, expired and revoked passports are denied before execution with distinct reasons; a run with a revoked agent fails with PASSPORT_DENIED and no report.",
+      "actual": "tampered: BAD_SIGNATURE executed=False; alg_none: ALGORITHM_NOT_ALLOWED executed=False; expired: EXPIRED executed=False; revoked: REVOKED executed=False; revoked run: failed PASSPORT_DENIED report=none",
+      "passed": true,
+      "evidence": {
+        "tampered": [
+          "BAD_SIGNATURE",
+          false
+        ],
+        "alg_none": [
+          "ALGORITHM_NOT_ALLOWED",
+          false
+        ],
+        "expired": [
+          "EXPIRED",
+          false
+        ],
+        "revoked": [
+          "REVOKED",
+          false
+        ]
+      }
+    },
+    {
+      "id": "C11",
+      "name": "Cross-case and out-of-scope calls denied without side effects",
+      "duration_ms": 60.3,
+      "expected": "Calls for another case, another version or a capability outside the passport are denied before execution with no findings, reports or reviews written.",
+      "actual": "cross_case: CROSS_CASE executed=False; wrong_version: VERSION_MISMATCH executed=False; out_of_scope_capability: CAPABILITY_NOT_GRANTED executed=False; watari_source_edit: CAPABILITY_NOT_GRANTED executed=False; unknown_capability: CAPABILITY_NOT_GRANTED executed=False; side effects: False",
+      "passed": true,
+      "evidence": {
+        "cross_case": [
+          "CROSS_CASE",
+          false
+        ],
+        "wrong_version": [
+          "VERSION_MISMATCH",
+          false
+        ],
+        "out_of_scope_capability": [
+          "CAPABILITY_NOT_GRANTED",
+          false
+        ],
+        "watari_source_edit": [
+          "CAPABILITY_NOT_GRANTED",
+          false
+        ],
+        "unknown_capability": [
+          "CAPABILITY_NOT_GRANTED",
+          false
+        ]
+      }
+    },
+    {
+      "id": "C12",
+      "name": "Historical passport lineage after rotation and revocation",
+      "duration_ms": 113.4,
+      "expected": "After rotation (new key) the old credential still verifies historically but is not authorized; new runs pin the new revision; the old run keeps its revision and stamps after revocation.",
+      "actual": "old rev 1 after rotation: signature_valid=True authorized=False (STALE_REVISION); new run pins rev 2; old credential tool request: STALE_REVISION; after revocation signature_valid=True; run 1 still pins rev 1 with 17 stamps",
+      "passed": true,
+      "evidence": {}
+    }
+  ]
+}
