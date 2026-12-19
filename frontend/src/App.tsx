@@ -23,7 +23,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { motion, MotionConfig } from "motion/react";
+import { motion, MotionConfig, AnimatePresence } from "motion/react";
 import {
   Eye,
   EyeOff,
@@ -145,14 +145,15 @@ function Auth({ reg, demo, enter }) {
     [sealed, F] = S(false),
     a = action();
   async function login(path, b) {
-    session((await api(path, b)).access_token);
+    let res = await api(path, b);
+    session(res.access_token);
     let u = await api("auth/me");
     enter(u.username);
     nav(
       loc.pathname.startsWith("/cases/")
         ? loc.pathname + loc.search
-        : path === "demo"
-          ? "/cases/014"
+        : path === "demo" && res.case_id
+          ? "/cases/" + res.case_id
           : "/cases",
     );
   }
@@ -170,82 +171,99 @@ function Auth({ reg, demo, enter }) {
         </div>
       </aside>
       <div>
-        {sealed ? (
-          <Envelope
-            name={name}
-            done={() => nav("/login", { state: { name } })}
-          />
-        ) : (
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              let b = Object.fromEntries(new FormData(e.currentTarget));
-              a.go(async () => {
-                if (reg) {
-                  await api("auth/register", b);
-                  F(true);
-                } else await login("auth/login", b);
-              });
-            }}
-          >
-            <Logo />
-            <small>{demo ? "LOCAL DEMO / SYNTHETIC" : "ANALYST ACCESS"}</small>
-            <h1>{reg ? "Create account" : "Sign in"}</h1>
-            {loc.state?.name && "Account sealed. Sign in to continue."}
-            <label>
-              Username
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                value={name}
-                onChange={(e) => N(e.target.value)}
+        <AnimatePresence mode="wait">
+          {sealed ? (
+            <motion.div
+              key="sealed"
+              initial={{ rotateY: 90, opacity: 0 }}
+              animate={{ rotateY: 0, opacity: 1 }}
+              exit={{ rotateY: -90, opacity: 0 }}
+              transition={{ duration: 0.35, ease: "easeInOut" }}
+              style={{ transformStyle: "preserve-3d" }}
+            >
+              <Envelope
+                name={name}
+                done={() => {
+                  F(false);
+                  nav("/login", { state: { name } });
+                }}
               />
-            </label>
-            <label>
-              Password
-              <div className="password">
+            </motion.div>
+          ) : (
+            <motion.form
+              key={reg ? "register" : "login"}
+              initial={{ rotateY: reg ? 90 : -90, opacity: 0 }}
+              animate={{ rotateY: 0, opacity: 1 }}
+              exit={{ rotateY: reg ? -90 : 90, opacity: 0 }}
+              transition={{ duration: 0.35, ease: "easeInOut" }}
+              style={{ transformStyle: "preserve-3d" }}
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                let b = Object.fromEntries(new FormData(e.currentTarget));
+                a.go(async () => {
+                  if (reg) {
+                    await api("auth/register", {
+                      username: b.username,
+                      password: b.password,
+                    });
+                    F(true);
+                  } else await login("auth/login", b);
+                });
+              }}
+            >
+              <Logo />
+              <small>{demo ? "LOCAL DEMO / SYNTHETIC" : "ANALYST ACCESS"}</small>
+              <h1>{reg ? "Create account" : "Sign in"}</h1>
+              {loc.state?.name && "Account sealed. Sign in to continue."}
+              <label>
+                Username
                 <input
-                  name="password"
-                  type={show ? "text" : "password"}
-                  autoComplete={reg ? "new-password" : "current-password"}
+                  name="username"
+                  autoComplete="username"
                   required
+                  value={name}
+                  onChange={(e) => N(e.target.value)}
                 />
+              </label>
+              <label>
+                Password
+                <div className="password">
+                  <input
+                    name="password"
+                    type={show ? "text" : "password"}
+                    autoComplete={reg ? "new-password" : "current-password"}
+                    minLength={reg ? 12 : 1}
+                    required
+                  />
+                  <button
+                    type="button"
+                    aria-label="Show password"
+                    onClick={() => T(!show)}
+                  >
+                    {show ? <EyeOff /> : <Eye />}
+                  </button>
+                </div>
+                {reg && <small>Use a password of 12+ characters.</small>}
+              </label>
+              {a.msg}
+              <button className="primary" disabled={a.busy}>
+                {reg ? "Create account" : "Sign in"}
+              </button>
+              {demo && !reg && (
                 <button
                   type="button"
-                  aria-label="Show password"
-                  onClick={() => T(!show)}
+                  onClick={() => a.go(() => login("demo", {}))}
                 >
-                  {show ? <EyeOff /> : <Eye />}
+                  Open demo workspace <ArrowUpRight />
                 </button>
-              </div>
-            </label>
-            {reg && (
-              <label>
-                Invitation code
-                <input required name="invite_code" type="password" />
-                {demo &&
-                  "Demo code FOMO · Use a temporary password of 8+ characters."}
-              </label>
-            )}
-            {a.msg}
-            <button className="primary" disabled={a.busy}>
-              {reg ? "Create account" : "Sign in"}
-            </button>
-            {demo && !reg && (
-              <button
-                type="button"
-                onClick={() => a.go(() => login("demo", {}))}
-              >
-                Open demo workspace <ArrowUpRight />
-              </button>
-            )}
-            <A to={reg ? "/login" : "/register"}>
-              {reg ? "← Back to sign in" : "Register with invitation →"}
-            </A>
-          </form>
-        )}
+              )}
+              <A to={reg ? "/login" : "/register"}>
+                {reg ? "← Back to sign in" : "Create an account →"}
+              </A>
+            </motion.form>
+          )}
+        </AnimatePresence>
       </div>
     </main>
   );
@@ -260,7 +278,8 @@ function App() {
   owner = user;
   if (group === "cases" && id) last = id;
   let list = get(user ? "cases" : ""),
-    c = list.data?.items.find((x) => x.case_id === id);
+    caseItems = Array.isArray(list.data) ? list.data : list.data?.items || [],
+    c = caseItems.find((x) => String(x.case_id) === id);
   function logout() {
     session();
     client.clear();
@@ -279,7 +298,7 @@ function App() {
   if (!user)
     return (
       <>
-        <Auth key={group} reg={group === "register"} demo={demo} enter={U} />
+        <Auth reg={group === "register"} demo={demo} enter={U} />
         {health.error && (
           <div className="warning">
             Degraded · <Pending q={health} />
@@ -396,7 +415,7 @@ function App() {
         ) : !list.data ? (
           <Pending q={list} />
         ) : !id ? (
-          <Cases items={list.data.items} />
+          <Cases items={caseItems} />
         ) : c ? (
           <Workspace c={c} page={page} rid={rid} />
         ) : (
@@ -407,7 +426,10 @@ function App() {
   );
 }
 const crumb = (c) =>
-  "CASE " + c.case_id.padStart(3, "0") + " / SYNTHETIC / V" + c.dataset_version;
+  "CASE " +
+  String(c.case_id).padStart(3, "0") +
+  " / SYNTHETIC / V" +
+  (c.current_version ?? c.dataset_version);
 function Cases({ items }) {
   let [filter, F] = S(""),
     [show, T] = S(false),
@@ -417,12 +439,14 @@ function Cases({ items }) {
     queryKey: [owner, "activity", items],
     queryFn: async () => {
       let all = await Promise.all(
-        items.map(async (c) => ({
-          ...c,
-          r:
-            c.latest_run ||
-            (await api("cases/" + c.case_id + "/runs")).items[0],
-        })),
+        items.map(async (c) => {
+          let r = c.latest_run;
+          if (!r) {
+            let res = await api("cases/" + c.case_id + "/runs");
+            r = Array.isArray(res) ? res[0] : res.items?.[0];
+          }
+          return { ...c, r };
+        }),
       );
       return all;
     },
@@ -477,13 +501,13 @@ function Cases({ items }) {
         </header>
         <Pending q={runs} />
         <Pending q={events} />
-        {events.data?.items
-          .slice()
+        {(events.data?.events || events.data?.items)
+          ?.slice()
           .reverse()
           .map((x) => (
             <div className="item row" key={x.seq}>
-              {x.agent} · {pretty(x.event_type)}{" "}
-              <code>{x.timestamp_utc} UTC</code>
+              {x.agent} · {pretty(x.type || x.event_type)}{" "}
+              <code>{x.created_at || x.timestamp_utc}</code>
             </div>
           )) || "No recent activity"}
       </section>
@@ -539,6 +563,7 @@ function Agents({ id }) {
         <Pending q={q} />
       </>
     );
+  let agentList = Array.isArray(q.data) ? q.data : q.data?.items || [];
   return (
     <div className="stack">
       {id ? (
@@ -548,7 +573,7 @@ function Agents({ id }) {
         </>
       ) : (
         <div className="cards">
-          {q.data.items.map((x) => (
+          {agentList.map((x) => (
             <A
               className="cover stack"
               key={x.agent_id}
@@ -599,6 +624,17 @@ function Evaluate({ bench }) {
   let [r, R] = S<any>(null),
     a = action(),
     path = bench ? "benchmarks" : "evaluations";
+  let checks = r?.results?.checks || r?.checks,
+    benchRows = r?.results?.metrics
+      ? Object.entries(r.results.metrics).map(([mode, m]: [string, any]) => ({
+          mode,
+          attempts: m.latency_samples ?? m.runs ?? 0,
+          median_ms: m.latency_ms_median,
+          p95_ms: m.latency_ms_p95,
+        }))
+      : Array.isArray(r?.results)
+        ? r.results
+        : null;
   return (
     <section className="pad stack">
       <div className="row">
@@ -633,12 +669,12 @@ function Evaluate({ bench }) {
       ) : (
         <>
           <code>{r.evaluation_id || r.benchmark_id}</code>
-          {r.checks?.map((x, i) => (
+          {checks?.map((x, i) => (
             <p key={i}>
               {x.passed ? "✓" : "×"} {x.expected}
             </p>
           ))}
-          {r.results?.map((x) => (
+          {benchRows?.map((x) => (
             <div key={x.mode}>
               {x.mode} · {x.attempts} attempts
               <p>
@@ -660,15 +696,16 @@ function Workspace({ c, page, rid }) {
     nav = useNavigate(),
     params = new URLSearchParams(loc.search),
     record = params.get("record"),
-    v = c.dataset_version,
+    v = c.current_version ?? c.dataset_version,
     a = action();
-  let [w, W] = S("W-H"),
-    [start, B] = S(""),
-    [end, D] = S(""),
+  let [w, W] = S(c.suggested_scope?.wallet || "W-H"),
+    [start, B] = S(c.suggested_scope?.start_utc?.slice(0, 16) || ""),
+    [end, D] = S(c.suggested_scope?.end_utc?.slice(0, 16) || ""),
     [note, N] = S(""),
     [agent, G] = S("L");
   let runs = get(path + "/runs", v, a.busy),
-    latest = runs.data?.items[0],
+    runList = Array.isArray(runs.data) ? runs.data : runs.data?.items || [],
+    latest = runList[0],
     runId = rid || params.get("run") || latest?.run_id,
     runPath = runId ? path + "/runs/" + runId : "",
     run = get(runPath, v),
@@ -693,7 +730,10 @@ function Workspace({ c, page, rid }) {
       version,
     );
   let rows = (graph.data?.edges || [])
-    .map((x) => ({ ...x.data, id: x.data.record_id || x.data.id }))
+    .map((x) => {
+      let d = x.data || x;
+      return { ...d, id: d.record_id || d.id };
+    })
     .sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc));
   let ids = [...rows.map((x) => x.id), "R05", "P01", "P02"],
     records = get(
@@ -706,13 +746,25 @@ function Workspace({ c, page, rid }) {
         : "",
       version,
     );
-  let recs = records.data?.items || [],
+  let recs = records.data?.records || records.data?.items || [],
     current = recs.find((x) => x.record_id === record),
     idx = recs.indexOf(current);
   let f = (report.data || find.data)?.findings?.[0],
+    agentList = Array.isArray(agents.data)
+      ? agents.data
+      : agents.data?.items || [],
+    passports = pass.data?.passports || [],
     stamps = pass.data?.stamps || [],
-    log = events.data?.items || [],
-    review = find.data?.review_status,
+    log = events.data?.events || events.data?.items || [],
+    latestReview = run.data?.reviews?.at(-1),
+    review = latestReview
+      ? latestReview.decision === "accept"
+        ? "accepted"
+        : "returned"
+      : run.data?.reviewable
+        ? "pending"
+        : find.data?.review_status,
+    reviewNote = latestReview?.note ?? find.data?.note,
     stale = runId !== latest?.run_id || version !== v;
   E(() => {
     if (run.data?.scope) {
@@ -812,7 +864,7 @@ function Workspace({ c, page, rid }) {
       ) : (
         <b>{stale ? "Historical run · Read only" : pretty(review)}</b>
       )}
-      {find.data?.note}
+      {reviewNote}
     </div>
   );
   let finding = f ? (
@@ -851,7 +903,7 @@ function Workspace({ c, page, rid }) {
           Task force{" "}
           <small>
             {new Set(log.map((x) => x.agent)).size}/
-            {agents.data?.items.length ?? "–"}
+            {agentList.length || "–"}
           </small>
         </h2>
         {runId && (
@@ -860,11 +912,12 @@ function Workspace({ c, page, rid }) {
           </A>
         )}
       </header>
-      {agents.data?.items.map((x) => {
-        let events = log.filter((y) => y.agent === x.agent_id),
-          status = events.at(-1)?.event_type || "",
-          done = /completed|finished/.test(status),
-          failed = /fail/.test(status);
+      {agentList.map((x) => {
+        let evs = log.filter((y) => y.agent === x.agent_id),
+          ev = evs.at(-1),
+          status = ev?.type || ev?.event_type || "",
+          done = /completed|finished|report\.committed/.test(status),
+          failed = /fail|denied/.test(status);
         return (
           <button
             className="item row"
@@ -879,9 +932,10 @@ function Workspace({ c, page, rid }) {
                 <b>{x.agent_id}</b>
                 <p>{pretty(x.role)}</p>
                 {page === "runs" &&
-                  events.map((e) => (
+                  evs.map((e) => (
                     <code key={e.seq}>
-                      {e.timestamp_utc} · {e.event_type}
+                      {e.created_at || e.timestamp_utc} ·{" "}
+                      {e.type || e.event_type}
                       <br />
                     </code>
                   ))}
@@ -892,7 +946,7 @@ function Workspace({ c, page, rid }) {
                 <CheckCircle2 />
               ) : failed ? (
                 "Failed"
-              ) : events.length ? (
+              ) : evs.length ? (
                 "Running"
               ) : (
                 "Pending"
@@ -916,7 +970,7 @@ function Workspace({ c, page, rid }) {
       </footer>
     </section>
   );
-  let prev = runs.data?.items.find((x) => x.dataset_version === version - 1),
+  let prev = runList.find((x) => x.dataset_version === version - 1),
     previous = get(
       prev && page === "evidence"
         ? path + "/findings?run_id=" + prev.run_id
@@ -941,8 +995,12 @@ function Workspace({ c, page, rid }) {
             a.go(async () => {
               await api(path + "/investigate", {
                 wallet: w,
-                start_utc: new Date(from + "Z").toISOString(),
-                end_utc: new Date(to + "Z").toISOString(),
+                start_utc: new Date(from + "Z")
+                  .toISOString()
+                  .replace(/\.\d{3}Z$/, "Z"),
+                end_utc: new Date(to + "Z")
+                  .toISOString()
+                  .replace(/\.\d{3}Z$/, "Z"),
                 expected_version: v,
               });
               await client.invalidateQueries();
@@ -952,9 +1010,10 @@ function Workspace({ c, page, rid }) {
           <label>
             Wallet
             <select value={w} onChange={(e) => W(e.target.value)}>
-              {graph.data?.nodes.map((x) => (
-                <option key={x.data.id}>{x.data.id}</option>
-              ))}
+              {graph.data?.nodes.map((x) => {
+                let nid = x.data?.id || x.id;
+                return <option key={nid}>{nid}</option>;
+              })}
             </select>
           </label>
           <label>
@@ -1032,9 +1091,21 @@ function Workspace({ c, page, rid }) {
               {log.map((x) => (
                 <details key={x.seq}>
                   <summary>
-                    {x.seq} · {x.agent} · {pretty(x.event_type)}
+                    {x.seq} · {x.agent} · {pretty(x.type || x.event_type)}
                   </summary>
-                  <pre>{JSON.stringify(x.payload, null, 2)}</pre>
+                  <pre>
+                    {JSON.stringify(
+                      x.payload || {
+                        tool: x.tool,
+                        decision: x.decision,
+                        outcome: x.outcome,
+                        rationale: x.rationale,
+                        record_ids: x.record_ids,
+                      },
+                      null,
+                      2,
+                    )}
+                  </pre>
                 </details>
               ))}
             </section>
@@ -1044,28 +1115,34 @@ function Workspace({ c, page, rid }) {
             <Pic big id={agent} />
             {stamps
               .filter((s) => s.agent_id === agent)
-              .map((s, i) => (
-                <div className="stack" key={i}>
-                  <code>
-                    {s.passport_id} · {s.capability}
-                  </code>
-                  <b>
-                    {s.signature_valid === true
-                      ? "Signature valid"
-                      : s.signature_valid === false
-                        ? "Invalid signature"
-                        : "Signature unknown"}
-                  </b>
-                  <strong className="stamp">
-                    {["allow", "allowed"].includes(s.decision)
-                      ? "VERIFIED"
-                      : /den/.test(s.decision)
-                        ? "DENIED " + s.reason_code
-                        : "UNKNOWN"}
-                  </strong>
-                  {chips(s.record_ids)}
-                </div>
-              ))}
+              .map((s, i) => {
+                let sigValid =
+                  s.signature_valid ??
+                  passports.find((p) => p.agent_id === s.agent_id)
+                    ?.historical_signature_valid;
+                return (
+                  <div className="stack" key={i}>
+                    <code>
+                      {s.passport_id} · {s.capability}
+                    </code>
+                    <b>
+                      {sigValid === true
+                        ? "Signature valid"
+                        : sigValid === false
+                          ? "Invalid signature"
+                          : "Signature unknown"}
+                    </b>
+                    <strong className="stamp">
+                      {["allow", "allowed"].includes(s.decision)
+                        ? "VERIFIED"
+                        : /den/.test(s.decision)
+                          ? "DENIED " + s.reason_code
+                          : "UNKNOWN"}
+                    </strong>
+                    {chips(s.record_ids)}
+                  </div>
+                );
+              })}
           </section>
         </div>
       ) : page === "evidence" ? (
@@ -1100,18 +1177,23 @@ function Workspace({ c, page, rid }) {
             </section>
             <section className="pad stack">
               <h2>Release evidence</h2>
-              {["R05", "P01", "P02"].map((id) => (
-                <button
-                  disabled={a.busy || recs.some((x) => x.record_id === id)}
-                  key={id}
-                  onClick={() =>
-                    post("evidence", { fixture_id: id, expected_version: v })
-                  }
-                >
-                  {id} · {id === "R05" ? "Service record" : "Reference"}{" "}
-                  {recs.some((x) => x.record_id === id) ? "added" : "+"}
-                </button>
-              ))}
+              {(c.releasable?.length ? c.releasable : ["R05"]).map((id) => {
+                let added =
+                  (c.released || []).includes(id) ||
+                  recs.some((x) => x.record_id === id);
+                return (
+                  <button
+                    disabled={a.busy || added}
+                    key={id}
+                    onClick={() =>
+                      post("evidence", { fixture_id: id, expected_version: v })
+                    }
+                  >
+                    {id} · {id === "R05" ? "Service record" : "Reference"}{" "}
+                    {added ? "added" : "+"}
+                  </button>
+                );
+              })}
             </section>
           </div>
         </div>

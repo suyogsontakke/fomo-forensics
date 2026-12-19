@@ -8,8 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run tests/features.test.tsx",
-    "e2e": "playwright test",
-    "start": "node serve.mjs"
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "5.3.1",

@@ -662,6 +662,7 @@ dialog::backdrop {
   width: min(82%, 390px);
   margin: auto;
   padding: 30px 0;
+  perspective: 1200px;
 }
 .auth form > .logo {
   display: none;

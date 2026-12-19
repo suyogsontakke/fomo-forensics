@@ -182,7 +182,7 @@ export function Passport({ p, portrait }: any) {
               </>
             )}
             <div className="line">
-              {stamps(p.verification || p).map((s, i) => (
+              {stamps(p.verification || p.eligibility || p).map((s, i) => (
                 <motion.strong
                   className="stamp"
                   key={s}

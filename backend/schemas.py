@@ -15,9 +15,9 @@ class Strict(BaseModel):
 
 # ---- auth
 class RegisterIn(Strict):
-    username: str = Field(pattern=r"^[A-Za-z0-9_.-]{3,32}$")
+    username: str = Field(pattern=r"^[A-Za-z0-9_.@-]{3,64}$")
     password: str = Field(min_length=12, max_length=128)
-    invite_code: str = Field(min_length=1, max_length=128)
+    invite_code: str | None = Field(default=None, max_length=128)
 
 
 class LoginIn(Strict):

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     DB_PATH: str = "data/kira.db"
     JWT_SECRET: str = "<random-secret>"
     INVITE_CODE: str = "<private-code>"
-    CORS_ORIGINS: str = "http://localhost:5173"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
     PASSPORT_KEY_DIR: str = "<private-directory-outside-repo>"
     PASSPORT_ISSUER: str = "kira-trace-agent-issuer"
     PASSPORT_AUDIENCE: str = "kira-trace-runtime"

@@ -7,7 +7,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -19,7 +19,8 @@ from .errors import AppError, error_body
 from .passports import PassportEnv
 from .passports.registry import registry_healthy
 from .routes import agents, auth, benchmarks, cases, evaluation
-from .services import run_service
+from .deps import conn_dep, run_env_dep, settings_dep
+from .services import auth_service, run_service
 
 log = logging.getLogger("fomo")
 DIST = REPO_ROOT / "frontend" / "dist"
@@ -106,6 +107,10 @@ def create_app(settings: Settings | None = None, *, run_options: dict | None = N
     for r in (auth.router, cases.router, evaluation.router, benchmarks.router, agents.router):
         app.include_router(r, prefix="/api")
 
+    @app.post("/api/demo", tags=["auth"], include_in_schema=False)
+    def demo(conn=Depends(conn_dep), settings=Depends(settings_dep), renv=Depends(run_env_dep)):
+        return auth_service.demo_login(conn, settings, renv)
+
     @app.get("/health", tags=["health"])
     def health():
         checks = {}
@@ -127,7 +132,7 @@ def create_app(settings: Settings | None = None, *, run_options: dict | None = N
         except Exception:
             checks["engine"] = {"ok": False, "detail": "engine failed to load"}
         healthy = all(c["ok"] for c in checks.values())
-        return JSONResponse({"status": "ok" if healthy else "unhealthy", "product": "FOMO", "checks": checks},
+        return JSONResponse({"status": "ok" if healthy else "unhealthy", "product": "FOMO", "demo": True, "checks": checks},
                             status_code=200 if healthy else 503)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)

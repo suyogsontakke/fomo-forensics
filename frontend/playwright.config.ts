@@ -9,7 +9,7 @@ export default defineConfig({
       : { channel: "msedge" },
   },
   webServer: {
-    command: "node serve.mjs",
+    command: "..\\.venv\\Scripts\\python.exe e2e\\serve.py",
     url: "http://127.0.0.1:8799/health",
     reuseExistingServer: false,
   },
