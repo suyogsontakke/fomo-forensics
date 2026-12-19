@@ -23,7 +23,8 @@ def canonical(obj: Any) -> str:
 
 
 def build_snapshot(*, case: dict, run: dict, findings: list[dict], trace: dict, passports: list[dict],
-                   stamps_summary: dict, mode: str, retry_count: int, generated_at: str) -> dict[str, Any]:
+                   stamps_summary: dict, mode: str, retry_count: int, generated_at: str,
+                   references: list[dict] | None = None) -> dict[str, Any]:
     return {
         "product": APP_NAME, "product_short": APP_SHORT, "report_type": "baseline" if mode == "baseline" else "verified",
         "case": case, "run": run, "generated_at": generated_at,
@@ -35,6 +36,7 @@ def build_snapshot(*, case: dict, run: dict, findings: list[dict], trace: dict, 
                      "paths_truncated": trace.get("truncated", False),
                      "ambiguous_ties": trace.get("ambiguous_ties", []), "limits": trace.get("limits", {})},
         "findings": findings,
+        "references": references or [],
         "no_review_worthy_pattern": not findings,
         "retry_count": retry_count,
         "passports": passports,

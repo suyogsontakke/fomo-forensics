@@ -30,6 +30,7 @@ class RunEnv:
     penv: PassportEnv
     timeout_s: float = 30.0
     options: dict[str, Any] = field(default_factory=dict)
+    reference_pack: Path | None = None
 
 
 # ---------------------------------------------------------------- reservation
@@ -102,13 +103,27 @@ def release_evidence(conn: sqlite3.Connection, renv: RunEnv, case: sqlite3.Row, 
         if prior is None:
             raise conflict("NO_COMPLETED_RUN", "Complete an investigation on the current version before releasing evidence")
         new_version = current + 1
-        records.release_fixture(conn, case["id"], fixture_id, new_version)
+        records.release_fixture(conn, case["id"], fixture_id, new_version, renv.reference_pack)
         conn.execute("UPDATE cases SET current_version=? WHERE id=?", (new_version, case["id"]))
         run_id = reserve(conn, case["id"], new_version, prior["wallet"], prior["start_utc"], prior["end_utc"],
                          f"evidence:{fixture_id}", renv.penv.policy_version)
     submit(renv, run_id)
     s = run_summary(conn, run_id)
     return {"dataset_version": new_version, "run_id": run_id, "status": s["status"], "duplicate": False}
+
+
+def _cited_references(conn: sqlite3.Connection, case_id: int, version: int, findings: list[dict]) -> list[dict]:
+    """Provenance of public references cited by alternatives, frozen into the report snapshot."""
+    cited = {i for f in findings for a in f.get("alternatives", []) for i in a.get("reference_ids", [])}
+    out = []
+    for r in records.reference_records(conn, case_id, version):
+        if r["record_id"] in cited:
+            d = r["details"]
+            out.append({"record_id": r["record_id"], "title": d["title"], "provider": d["provider"],
+                        "endpoint": d["endpoint"], "answer_id": d["answer_id"], "retrieved_utc": d["retrieved_utc"],
+                        "question": d["task"], "summary": d["summary"], "entry_sha256": d["entry_sha256"],
+                        "sources": d["sources"], "introduced_version": r["introduced_version"]})
+    return out
 
 
 def review(conn: sqlite3.Connection, case: sqlite3.Row, analyst_id: int, run_id: str, decision: str, note: str) -> dict:
@@ -242,6 +257,7 @@ def _execute(conn: sqlite3.Connection, renv: RunEnv, run_id: str) -> None:
                  "start_utc": run["start_utc"], "end_utc": run["end_utc"], "trigger": run["trigger"],
                  "policy_version": run["policy_version"], "engine_revision": run["engine_revision"]},
             findings=findings, trace=trace,
+            references=_cited_references(conn, case["id"], run["dataset_version"], findings),
             passports=[{"agent_id": a, "name": AGENTS[a]["name"], "passport_id": pinned[a]["passport_id"],
                         "revision": pinned[a]["revision"], "capabilities": pinned[a]["claims"]["capabilities"]}
                        for a in AGENT_ORDER if a in pinned],

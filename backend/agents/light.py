@@ -16,6 +16,16 @@ def _alt(aid: str, claim: str, status: str, supporting: list[str], rationale: st
             "distinguishing_evidence": distinguishing}
 
 
+def _reference(a: dict[str, Any], r: dict[str, Any]) -> None:
+    """Cite a public reference on an alternative. It informs what evidence would distinguish the explanation;
+    it is not support: status and supporting_ids stay derived from case records only."""
+    d = r["details"]
+    a.setdefault("reference_ids", []).append(r["record_id"])
+    a["record_ids"] = a["record_ids"] + [r["record_id"]]
+    a.setdefault("reference_guidance", []).extend(
+        f"{r['record_id']}: {item}" for item in d.get("distinguishing_records", [])[:4])
+
+
 def run(state: dict[str, Any], rt: Runtime) -> dict[str, Any]:
     rt.emit("agent.started", agent=AGENT, rationale="Challenge each candidate with legitimate explanations")
     cands = rt.staged(AGENT, "candidates.read", "read_candidates", state.get("candidates") or [],
@@ -66,10 +76,23 @@ def run(state: dict[str, Any], rt: Runtime) -> dict[str, Any]:
                              "Identical fields do not show whether these are repeats, splits or independent payments.",
                              "Source-system receipts showing distinct payment references."))
         out[c["candidate_id"]] = alts
+    refs = rt.reference_records(AGENT)
+    if refs:
+        by_kind = {c["candidate_id"]: c["kind"] for c in cands}
+        for cid, alts in out.items():
+            for a in alts:
+                for r in refs:
+                    d = r["details"]
+                    if by_kind[cid] in d.get("applies_to", []) and a["claim"].startswith(d.get("alternative_prefix", "\0")):
+                        _reference(a, r)
     ids = sorted({i for alts in out.values() for a in alts for i in a["record_ids"]})
     rt.staged(AGENT, "alternatives.write", "emit_alternatives", out, ids)
     for cid, alts in out.items():
         for a in alts:
             rt.emit("alternative.emitted", agent=AGENT, record_ids=a["record_ids"], outcome=a["status"],
                     rationale=f"{cid}/{a['alternative_id']} {a['claim']}: {a['status']}")
+            if a.get("reference_ids"):
+                rt.emit("alternative.referenced", agent=AGENT, record_ids=a["reference_ids"], outcome="cited",
+                        rationale=f"{cid}/{a['alternative_id']} cites public guidance {', '.join(a['reference_ids'])} "
+                                  f"for what would distinguish it; status unchanged ({a['status']})")
     return {"alternatives": out}

@@ -56,6 +56,7 @@ class CaseOut(BaseModel):
     brief: str
     suggested_scope: dict[str, str]
     releasable: list[str]
+    references: list[dict[str, Any]] = []
     released: list[str]
     latest_run: dict[str, Any] | None
     transfer_count: int

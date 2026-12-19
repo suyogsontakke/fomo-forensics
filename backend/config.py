@@ -4,7 +4,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     ENABLE_DOCS: bool = True
     RUN_TIMEOUT_SECONDS: float = 30.0
     MAX_BODY_BYTES: int = 65536
+    # Optional public reference library (operator-fetched with Olostep; the app itself stays offline)
+    OLOSTEP_API_KEY: SecretStr = SecretStr("")
+    OLOSTEP_BASE_URL: str = "https://api.olostep.com"
+    REFERENCE_PACK: str = "data/references/pack.json"
 
     @field_validator("PASSPORT_TTL_DAYS")
     @classmethod
@@ -43,6 +47,11 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         p = Path(self.DB_PATH)
+        return p if p.is_absolute() else REPO_ROOT / p
+
+    @property
+    def reference_pack(self) -> Path:
+        p = Path(self.REFERENCE_PACK)
         return p if p.is_absolute() else REPO_ROOT / p
 
     @property

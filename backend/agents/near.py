@@ -14,7 +14,20 @@ AGENT = "near"
 MAX_RETRIES = 2
 
 
-def _checks(c: dict, recs: list[dict], missing: list[str], rt: Runtime) -> dict[str, bool]:
+def _references_ok(alts: list[dict], recs: list[dict]) -> bool:
+    kinds = {r["record_id"]: r.get("record_type") for r in recs}
+    for a in alts:
+        cited = a.get("reference_ids", [])
+        if any(kinds.get(i) != "reference" for i in cited):
+            return False  # every cited reference exists in the pinned version and is a reference
+        if any(kinds.get(i) == "reference" for i in a.get("supporting_ids", [])):
+            return False  # a public reference is never support
+        if a["status"] == "plausible" and not a.get("supporting_ids"):
+            return False  # plausible needs case evidence, never a reference alone
+    return True
+
+
+def _checks(c: dict, recs: list[dict], missing: list[str], rt: Runtime, alts: list[dict] | None = None) -> dict[str, bool]:
     s = rt.scope
     facts = c["facts"]
     recomputed = compute_facts(c["kind"], recs, s.wallet, [t["tx_id"] for t in facts["inbound"]],
@@ -26,7 +39,8 @@ def _checks(c: dict, recs: list[dict], missing: list[str], rt: Runtime) -> dict[
                                                       "outbound_total_minor"))
     return {"citations_exist": not missing, "citations_in_scope": in_scope, "numbers_match": numbers,
             "directions_match": recomputed["directions_ok"],
-            "claim_matches_records": numbers and claim_text(recomputed) == c["claim"]}
+            "claim_matches_records": numbers and claim_text(recomputed) == c["claim"],
+            "references_valid": _references_ok(alts or [], recs)}
 
 
 def _uncertainty(c: dict, alts: list[dict], context: list[dict], trace: dict, rt: Runtime) -> list[str]:
@@ -40,6 +54,10 @@ def _uncertainty(c: dict, alts: list[dict], context: list[dict], trace: dict, rt
     for a in alts:
         if a["status"] == "untested":
             u.append(f"Alternative '{a['claim']}' is untested: {a['rationale']}")
+    for a in alts:
+        for rid in a.get("reference_ids", []):
+            u.append(f"{rid} is general public guidance retrieved with Olostep; it describes the pattern in general "
+                     f"and establishes nothing about {s.wallet} or any transfer.")
     for g in (r for r in context if r["kind"] == "coverage_gap"):
         u.append(f"{g['record_id']}: {g['summary']}; earlier activity is unknown.")
     if f["kind"] == "outflow_exceeds_observed_inflow":
@@ -68,7 +86,7 @@ def run(state: dict[str, Any], rt: Runtime) -> dict[str, Any]:
         alts = alts_by.get(c["candidate_id"], [])
         alt_ids = sorted({i for a in alts for i in a["record_ids"]})
         recs, missing = rt.fetch_records(AGENT, c["record_ids"] + [i for i in alt_ids if i not in c["record_ids"]])
-        checks = _checks(c, recs, missing, rt)
+        checks = _checks(c, recs, missing, rt, alts)
         bad = [k for k, ok in checks.items() if not ok]
         if bad:
             failed.append({"candidate_id": c["candidate_id"], "failed_checks": bad, "missing_ids": missing})

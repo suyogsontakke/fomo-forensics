@@ -98,7 +98,32 @@ The session token is kept in browser memory only, so reloading the page signs yo
 
 The *Missing history* and *Normal payments* scenarios show how FOMO reports gaps, and a valid investigation that finds nothing worth reviewing.
 
-## 5. Evaluation and benchmark
+## 5. Optional: public reference library (Olostep)
+
+FOMO can ground its search for innocent explanations in public AML guidance, fetched once with
+[Olostep](https://www.olostep.com/) and pinned by source URL, retrieval time and content hash. The app and the
+agents stay offline. The operator fetches the library, and analysts release a reference into a case like R05.
+
+1. Put your Olostep key in `.env` as `OLOSTEP_API_KEY=...`. Only the CLI reads it; the web app never does.
+2. Preview the two fixed questions and the estimated cost. This step is offline:
+   ```powershell
+   python -m backend.references plan
+   ```
+3. Fetch. This spends credits: 20 per question, plus Olostep's reported cost for each source snapshot.
+   ```powershell
+   python -m backend.references fetch --yes
+   ```
+4. Check the pack. This step is also offline:
+   ```powershell
+   python -m backend.references show
+   ```
+
+In a case, the evidence board then offers **Release P01** and **Release P02** next to R05. Light cites a matching
+reference on the alternative it informs ("what records would distinguish this"). Near checks that a reference is
+never counted as support and never makes an alternative plausible on its own. The report freezes the reference's
+question, sources and hashes. Only the fixed questions are sent to Olostep, never case data.
+
+## 6. Evaluation and benchmark
 
 - **Evaluation** page: runs suite `cyber01_v2` (12 checks, seed 42), each in its own temporary workspace.
   Stored result: 12/12.
@@ -107,7 +132,7 @@ The *Missing history* and *Normal payments* scenarios show how FOMO reports gaps
   alternatives coverage, revision pass rate and gate statistics, with the raw observations. Only one
   benchmark runs at a time.
 
-## 6. Tests
+## 7. Tests
 
 ```powershell
 python -m pytest backend/tests -q
@@ -122,10 +147,10 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run build; npm --prefix frontend run e2e
 ```
 
-The end-to-end test starts its own isolated server on 127.0.0.1:8799 with a temporary database, temporary keys
-and a fixed test invite. It never touches `data/kira.db` or your key folder.
+The end-to-end tests (2) start their own isolated server on 127.0.0.1:8799 with a temporary database, temporary keys
+and a fixed test invite, and build a reference pack from a fake Olostep transport. They never touch `data/kira.db` or your key folder.
 
-## 7. Passport operations (operator only, CLI)
+## 8. Passport operations (operator only, CLI)
 
 ```powershell
 python -m backend.passports list
@@ -148,11 +173,11 @@ python -m backend.passports issue near
 - Revocation is rechecked before every tool call, including in the middle of a run.
 - No HTTP route can issue, rotate or revoke a passport.
 
-## 8. Backup and reset
+## 9. Backup and reset
 
 Stop the server first.
 
-- **Backup**: copy `data/kira.db` (and `data/kira.db-wal` / `-shm` if present) and the `PASSPORT_KEY_DIR`
+- **Backup**: copy `data/kira.db`, `data/references/pack.json` (and `data/kira.db-wal` / `-shm` if present) and the `PASSPORT_KEY_DIR`
   folder to a safe place. The database holds analysts, cases, immutable reports and the audit trail. The key
   folder holds the signing keys, which you need to verify historical passports.
 - **Reset cases and analysts**: move `data/kira.db*` elsewhere, then run `python -m backend.passports init`.

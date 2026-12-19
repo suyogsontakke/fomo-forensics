@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from pathlib import Path
 from typing import Any, Iterable
 
 from ..db import tx, utcnow
 from ..errors import AppError, not_found
+from .. import references as refs
 from ..fixtures.generator import SCALE, UNIT, fixture_sha256, generate
 
 TX_COLS = ("tx_id, from_wallet, to_wallet, amount_minor, unit, timestamp_utc, observed_utc, received_utc, "
@@ -43,8 +45,17 @@ def _insert_record(conn: sqlite3.Connection, case_id: int, r: dict[str, Any], ve
                   r["observed_utc"], r["received_utc"], json.dumps(r.get("details", {}), sort_keys=True), version))
 
 
-def release_fixture(conn: sqlite3.Connection, case_id: int, fixture_id: str, new_version: int) -> None:
-    """Insert a releasable synthetic record at new_version. Caller holds the transaction."""
+def release_fixture(conn: sqlite3.Connection, case_id: int, fixture_id: str, new_version: int,
+                    reference_pack: Path | None = None) -> None:
+    """Insert a releasable synthetic record, or a public reference from the local pack, at new_version.
+    Caller holds the transaction."""
+    if fixture_id in refs.CATALOG:
+        entry = refs.releasable(reference_pack).get(fixture_id) if reference_pack else None
+        if entry is None:
+            raise AppError(422, "REFERENCE_NOT_AVAILABLE",
+                           f"{fixture_id} is not in the local reference library (operator: python -m backend.references)")
+        _insert_record(conn, case_id, refs.to_record(entry), new_version)
+        return
     case = conn.execute("SELECT scenario, seed FROM cases WHERE id=?", (case_id,)).fetchone()
     fixture = generate(case["scenario"], case["seed"])
     match = [r for r in fixture["releasable"] if r["record_id"] == fixture_id]
@@ -107,6 +118,11 @@ def context_records(conn: sqlite3.Connection, case_id: int, version: int, wallet
         sql += " AND wallet_id=?"
         args.append(wallet)
     return [rec_dict(r) for r in conn.execute(sql + " ORDER BY record_id", args)]
+
+
+def reference_records(conn: sqlite3.Connection, case_id: int, version: int) -> list[dict[str, Any]]:
+    return [rec_dict(r) for r in conn.execute("SELECT * FROM records WHERE case_id=? AND introduced_version<=? "
+                                              "AND kind='reference' ORDER BY record_id", (case_id, version))]
 
 
 def lookup(conn: sqlite3.Connection, case_id: int, version: int, ids: Iterable[str]) -> tuple[list[dict], list[str]]:

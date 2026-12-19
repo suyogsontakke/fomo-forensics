@@ -14,11 +14,11 @@ Outcome is one of **pass**, **partial** or **not verified**.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend (pytest) | `python -m pytest backend/tests -q` | **54 passed, 0 failed** (48 test functions; 7 files) |
-| Frontend unit (Vitest) | `npm --prefix frontend test` | **10 passed, 0 failed** (2 files) |
+| Backend (pytest) | `python -m pytest backend/tests -q` | **65 passed, 0 failed** (59 test functions; 8 files) |
+| Frontend unit (Vitest) | `npm --prefix frontend test` | **11 passed, 0 failed** (2 files) |
 | Type check | `npm --prefix frontend run typecheck` | exit 0 |
 | Production build | `npm --prefix frontend run build` | succeeds |
-| Browser end-to-end (Playwright, Microsoft Edge) | `npm --prefix frontend run e2e` | **1 passed** (registration → R05 → stale review → decision → JSON and HTML export → stamps → logout) |
+| Browser end-to-end (Playwright, Microsoft Edge) | `npm --prefix frontend run e2e` | **2 passed** (registration → R05 → stale review → decision → JSON and HTML export → stamps → logout; public reference P01 release) |
 | Standard evaluation `cyber01_v2`, seed 42 | Evaluation page / `POST /api/evaluations/standard` | **12/12 checks passed** ([results](results/evaluation_cyber01_v2_seed42.json)) |
 | Matched benchmark, seeds 42, 43, 44 × 3 | Benchmark page / `POST /api/benchmarks` | 9 matched pairs, 18 trials, 36 runs ([results](results/benchmark_seeds42-44_x3.json)) |
 
@@ -41,6 +41,21 @@ Outcome is one of **pass**, **partial** or **not verified**.
 | 7 | Concurrent reservations, restart recovery, immutable snapshots | partial unique indexes, `run_service.reconcile` | tests `test_one_active_run_per_case`, `test_interrupted_runs_recovered_at_startup`, `test_benchmark_via_api_and_global_lock`; evaluation C03 (byte-identical v1 report) | pass | — |
 | 8 | Standard suite and matched benchmark | `services/evaluation.py`, `services/benchmark.py` | measured 12/12; benchmark stored with raw observations | pass | Small sample (see below) |
 | 8 | Local startup rehearsed from the documented instructions | `README.md` | clean copy in a scratch folder: new venv, `pip install`, `passports init`, pytest, `npm ci`, build, uvicorn, `/health` | observed: every step exited 0 — venv 7 s, pip install 47 s, 4 passports issued, pytest 54 passed, `npm ci` 12 s, build 6 s, `/health` 200 `ok`, `/cases` serves the SPA | pass | Rehearsed on this machine (Python and Node already installed), not on a fresh OS |
+
+## Public reference library (Olostep), added after the PRD build
+
+| Requirement | Implementation | Proof | Outcome | Remaining gap |
+|---|---|---|---|---|
+| Runtime stays offline; only the operator CLI calls Olostep | `backend/references/` | tests `test_cli_spends_nothing_without_yes`, `test_release_without_local_pack_is_refused`; no web route imports the client | pass | — |
+| Only fixed questions leave the machine, never case data | `CATALOG` | test `test_entries_are_bounded_cleaned_and_hold_no_secret` checks the sent bodies | pass | — |
+| Documented contract used (`/v1/answers`, `/v1/scrapes`), `NOT_FOUND` treated as unverifiable | `references/olostep.py` | tests `test_client_follows_documented_contract`, `test_unverifiable_summary_is_not_releasable`, `test_client_errors_are_mapped_and_key_required` | pass (against a fake transport) | **Not yet run against the live API**: a real fetch spends credits and waits for your approval |
+| Key never stored, printed or sent to the browser | `config.SecretStr`, CLI | tests assert the key is absent from the pack and CLI output | pass | — |
+| Tampered pack entries rejected | `load_pack` | test `test_tampered_pack_entries_are_rejected` | pass | — |
+| Reference released like R05; old reports byte-identical | `records.release_fixture`, migration `0002` | test `test_reference_release_informs_but_never_supports`; e2e test 2 | pass | — |
+| Reference informs, never supports | Light `_reference`, Near `references_valid` | tests `test_reference_release_informs_but_never_supports`, `test_near_rejects_references_used_as_support`, `test_irrelevant_reference_is_not_attached` | pass | — |
+| Untrusted fetched text shown safely | `ReferenceCard`, report template | Vitest reference-card test (no markup, no links); escaped `<script>` in HTML report test | pass | — |
+| 25 operations and four allowlists unchanged | — | `test_openapi_has_exactly_25_operations`; evaluation 12/12 still passes | pass | — |
+| Evidence records immutable | migration `0002` trigger | test `test_records_are_immutable_after_release` | pass | — |
 
 ## Defining demo (seed 42, observed in the browser)
 

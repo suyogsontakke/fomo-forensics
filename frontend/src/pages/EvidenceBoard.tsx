@@ -11,15 +11,17 @@ import { Badge, Button, Empty, ErrorBox, Loading, Panel, RecordChip } from "../c
 import { useCase, useSelection } from "../lib/useCase";
 import { useRunEvents } from "../lib/useRunEvents";
 
-type CardData = { kind: "record" | "claim" | "alt"; title: string; body?: string; status?: string; isNew?: boolean };
+type CardData = { kind: "record" | "claim" | "alt" | "reference"; title: string; body?: string; status?: string; isNew?: boolean };
 
 function Card({ data }: NodeProps<Node<CardData>>) {
-  const tone = data.kind === "claim" ? "border-ink/50" : data.kind === "alt" ? "border-amber-400/70" : data.isNew ? "border-crimson-600" : "border-ink/20";
+  const tone = data.kind === "claim" ? "border-ink/50" : data.kind === "alt" ? "border-amber-400/70"
+    : data.kind === "reference" ? "border-dashed border-cyan-700/70" : data.isNew ? "border-crimson-600" : "border-ink/20";
   return (
     <div className={`dossier w-[230px] rounded-sm border-2 px-3 py-2 text-xs ${tone}`} style={{ transform: data.kind === "record" ? "rotate(-0.6deg)" : undefined }}>
       <Handle type="target" position={Position.Left} className="!bg-crimson-600" />
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="mono font-semibold text-crimson-700">{data.title}</span>
+        <span className={`mono font-semibold ${data.kind === "reference" ? "text-cyan-800" : "text-crimson-700"}`}>{data.title}</span>
+        {data.kind === "reference" && <span className="rounded-sm bg-cyan-900/15 px-1 text-[10px] uppercase text-cyan-900">public guidance</span>}
         {data.status && <span className="rounded-sm bg-ink/10 px-1 text-[10px] uppercase">{data.status.replaceAll("_", " ")}</span>}
         {data.isNew && <span className="rounded-sm bg-crimson-600 px-1 text-[10px] uppercase text-ivory-50">new in this version</span>}
       </div>
@@ -29,6 +31,8 @@ function Card({ data }: NodeProps<Node<CardData>>) {
   );
 }
 const nodeTypes = { card: Card };
+
+const isRef = (a: Finding["alternatives"][number], id: string) => (a.reference_ids ?? []).includes(id);
 
 function board(f: Finding, newIds: Set<string>, recordText: Map<string, string>): { nodes: Node<CardData>[]; edges: Edge[] } {
   const nodes: Node<CardData>[] = [];
@@ -48,9 +52,11 @@ function board(f: Finding, newIds: Set<string>, recordText: Map<string, string>)
     a.record_ids.filter((id) => !f.record_ids.includes(id)).forEach((id, j) => {
       if (!altCited.has(id)) {
         altCited.add(id);
-        nodes.push({ id: `r-${id}`, type: "card", position: { x: 960, y: y + j * 92 }, data: { kind: "record", title: id, body: recordText.get(id), isNew: newIds.has(id) } });
+        nodes.push({ id: `r-${id}`, type: "card", position: { x: 960, y: y + j * 92 }, data: { kind: isRef(a, id) ? "reference" : "record", title: id, body: recordText.get(id), isNew: newIds.has(id) } });
       }
-      edges.push({ id: `ear-${a.alternative_id}-${id}`, source: `a-${a.alternative_id}`, target: `r-${id}`, style: thread, animated: newIds.has(id) });
+      // Public guidance hangs off the alternative on a cyan dotted thread: cited, never support.
+      edges.push({ id: `ear-${a.alternative_id}-${id}`, source: `a-${a.alternative_id}`, target: `r-${id}`,
+        style: isRef(a, id) ? { stroke: "#2b7f8c", strokeWidth: 2, strokeDasharray: "2 4" } : thread, animated: newIds.has(id) });
     });
   });
   return { nodes, edges };
@@ -158,18 +164,25 @@ export default function EvidenceBoard() {
         </div>
 
         <div className="space-y-3">
-          <Panel title="Release synthetic context">
+          <Panel title="Release evidence">
             {unreleased.length === 0 && kase.releasable.length > 0 && <p className="text-sm text-coal-300">Released: <span className="mono">{kase.released.join(", ")}</span>. Releasing again would not create another version.</p>}
             {kase.releasable.length === 0 && <p className="text-sm text-coal-400">This scenario has no releasable context records.</p>}
-            {unreleased.map((id) => (
-              <div key={id} className="space-y-2">
-                <p className="text-sm text-coal-300">Release <span className="mono text-crimson-300">{id}</span> into the case. FOMO creates dataset v{version + 1}, keeps every earlier report unchanged and re-runs the same scope.</p>
+            {unreleased.map((id) => {
+              const ref = kase.references?.find((r) => r.record_id === id);
+              return (
+              <div key={id} className="space-y-2 border-b border-coal-800 pb-3 last:border-0">
+                {ref ? (
+                  <p className="text-sm text-coal-300">Release public reference <span className="mono text-cyan-300">{id}</span>, “{ref.title}”: general guidance fetched with Olostep on {ref.retrieved_utc.slice(0, 10)} from {ref.source_count} pinned source(s). Light cites it for what would distinguish an innocent explanation; it never counts as support. FOMO creates dataset v{version + 1} and re-runs the same scope.</p>
+                ) : (
+                  <p className="text-sm text-coal-300">Release <span className="mono text-crimson-300">{id}</span> into the case. FOMO creates dataset v{version + 1}, keeps every earlier report unchanged and re-runs the same scope.</p>
+                )}
                 <Button variant="danger" disabled={release.isPending || !current || !!pending} onClick={() => release.mutate(id)}>
                   {release.isPending ? "Releasing…" : `Release ${id} (expected v${version})`}
                 </Button>
                 {!current && <p className="text-xs text-coal-400">Needs a completed run on v{version} first.</p>}
               </div>
-            ))}
+              );
+            })}
             {release.error && <div className="mt-2"><ErrorBox error={release.error} /></div>}
             {release.data && <p className="mt-2 text-sm text-coal-300" role="status">{release.data.duplicate ? "Already released; no new version." : `Dataset v${release.data.dataset_version} created; run ${release.data.run_id} started.`}</p>}
           </Panel>
@@ -215,10 +228,14 @@ function Comparison({ previous, current, prev, cur, caseId, onOpen }: {
           ))}
         </Col>
         <Col title="Revised interpretation">
-          {revised.length === 0 ? <p className="text-ink-soft">No alternative changed status.</p> : revised.map(({ f, a, before }) => (
+          {revised.length === 0 ? <p className="text-ink-soft">No alternative changed.</p> : revised.map(({ f, a, before }) => (
             <div key={f + a.alternative_id} className="mb-2">
               <p className="text-ink">{a.claim}</p>
-              <p className="mt-1 text-xs text-ink-soft">{before ? <><Badge value={before.status} /> → </> : "new → "}<Badge value={a.status} /></p>
+              <p className="mt-1 text-xs text-ink-soft">{before ? <><Badge value={before.status} /> → </> : "new → "}<Badge value={a.status} />
+                {before && before.status === a.status && <span> (status unchanged)</span>}</p>
+              {(a.reference_ids ?? []).filter((id) => !(before?.reference_ids ?? []).includes(id)).length > 0 && (
+                <p className="mt-1 text-xs text-ink-soft">Public guidance added: {(a.reference_ids ?? []).filter((id) => !(before?.reference_ids ?? []).includes(id)).join(", ")}. It informs what evidence to look for; it is not support.</p>
+              )}
               <p className="mt-1 text-xs text-ink-soft">{a.rationale}</p>
             </div>
           ))}

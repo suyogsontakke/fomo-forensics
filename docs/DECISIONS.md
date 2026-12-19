@@ -108,6 +108,26 @@ and never creates a third version or another run.
 - No remote fonts or CDNs. The four agent emblems are original SVG seals. No franchise artwork, logos or
   characters are used; the reference titles in the PRD guided mood only.
 
+## Public reference library (Olostep)
+
+Added at the user's request after the build (TECHNEX'26 partnered with Olostep). The integration style was chosen
+by the user so the PRD's rules still hold: the app runs offline, the API keeps exactly 25 operations, the four
+agent allowlists are unchanged, and no case data leaves the machine.
+
+| Topic | Decision |
+|---|---|
+| What it is | Public AML/forensics guidance for two fixed questions (P01 legitimate payment processing and settlement; P02 outflows larger than visible inflows when history is incomplete). Catalog in `backend/references/__init__.py`. |
+| How it is fetched | Operator command `python -m backend.references fetch --yes`: `POST /v1/answers` (task + `json_format`) per question, then `POST /v1/scrapes` (markdown) for up to 4 cited https sources to pin each by SHA-256. `plan` and `show` are offline; `fetch` without `--yes` sends nothing. |
+| What is sent | Only the fixed catalog questions. Never a wallet, amount, record ID or case detail (tested). |
+| What is stored | `data/references/pack.json` (git-ignored, per installation): the structured answer, `NOT_FOUND` fields listed as unverifiable, source URLs with HTTP status, title and content hash, Olostep answer/scrape IDs, credits, and an entry hash. Page text is never stored, only its hash. The API key is never written. |
+| Tamper check | Each entry's SHA-256 covers its whole content. An edited entry, a changed question or a non-https source is rejected on load and cannot be released. |
+| Untrusted text | Control and bidi characters stripped, lengths bounded (summary 1200, items 300 × 6), rendered as text only; source URLs are displayed, not linked; HTML report autoescapes. |
+| Entering a case | Released by the analyst through the existing evidence operation (`fixture_id` `P01`/`P02`), exactly like R05: new dataset version, new run on the same scope, earlier reports byte-identical. Stored as a record of kind `reference` with no wallet (migration `0002`, which also makes evidence records immutable). |
+| Agent use | Light reads released references through its existing `records.read` capability (tool `reference_records`) and attaches a matching one to the alternative it informs (`reference_ids`, `reference_guidance`). It cites the reference; it never adds it to `supporting_ids` and never changes the status. |
+| Verification | Near's new check `references_valid` fails the candidate (and triggers the usual targeted retry) if a cited reference is missing or not a reference, if a reference is used as support, or if an alternative is plausible without case evidence. Near adds an uncertainty line saying the reference is general and establishes nothing about the wallet. |
+| Report | The immutable snapshot freezes each cited reference's question, summary, sources, hashes and Olostep IDs. |
+| Tests | All tests use a fake Olostep transport (`httpx.MockTransport`): no network, no credits. The e2e server builds its pack the same way. |
+
 ## Benchmark
 
 The definitions are in `backend/services/benchmark.py` (module docstring) and shown on the benchmark page.

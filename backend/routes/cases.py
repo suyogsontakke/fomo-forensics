@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, Query, Response
 from fastapi.responses import JSONResponse
 
+from .. import references as refs
 from ..deps import conn_dep, current_user, penv_dep, run_env_dep
 from ..errors import AppError, not_found
 from ..fixtures.generator import generate
@@ -19,8 +20,9 @@ from ..services.idempotency import run_idempotent
 router = APIRouter(prefix="/cases", tags=["cases"])
 
 
-def _case_out(conn, row) -> dict:
+def _case_out(conn, row, available: dict | None = None) -> dict:
     fx = generate(row["scenario"], row["seed"])
+    available = available or {}
     released = [r["record_id"] for r in conn.execute(
         "SELECT record_id FROM records WHERE case_id=? AND introduced_version>1 ORDER BY record_id", (row["id"],))]
     latest = conn.execute("SELECT id FROM runs WHERE case_id=? ORDER BY created_at DESC LIMIT 1", (row["id"],)).fetchone()
@@ -28,7 +30,10 @@ def _case_out(conn, row) -> dict:
                          (row["id"], row["current_version"])).fetchone()[0]
     return {"case_id": row["id"], "scenario": row["scenario"], "seed": row["seed"],
             "current_version": row["current_version"], "created_at": row["created_at"], "brief": fx["brief"],
-            "suggested_scope": fx["suggested_scope"], "releasable": [r["record_id"] for r in fx["releasable"]],
+            "suggested_scope": fx["suggested_scope"], "releasable": [r["record_id"] for r in fx["releasable"]] + sorted(available),
+            "references": [{"record_id": k, "title": e["title"], "retrieved_utc": e["retrieved_utc"],
+                            "source_count": len(e["sources"]), "provider": e["provider"]}
+                           for k, e in sorted(available.items())],
             "released": released, "latest_run": run_service.run_summary(conn, latest["id"]) if latest else None,
             "transfer_count": count}
 
@@ -55,9 +60,10 @@ def _resolve_run(conn, case, run_id: str | None):
 
 
 @router.get("", response_model=list[CaseOut])
-def list_cases(user=Depends(current_user), conn=Depends(conn_dep)):
+def list_cases(user=Depends(current_user), conn=Depends(conn_dep), renv=Depends(run_env_dep)):
     rows = conn.execute("SELECT * FROM cases WHERE owner_id=? ORDER BY created_at DESC", (user["id"],)).fetchall()
-    return [_case_out(conn, r) for r in rows]
+    available = refs.releasable(renv.reference_pack) if renv.reference_pack else {}
+    return [_case_out(conn, r, available) for r in rows]
 
 
 @router.post("", status_code=201, response_model=CaseCreateOut)

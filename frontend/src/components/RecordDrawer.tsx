@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { EvidenceRecord } from "../api/types";
+import type { EvidenceRecord, ReferenceRecord } from "../api/types";
 import { useOwnerKey } from "../lib/auth";
 import { txu, utc } from "../lib/format";
 import { ErrorBox, Loading } from "./ui";
@@ -57,6 +57,7 @@ export function RecordCard({ r }: { r: EvidenceRecord }) {
       </li>
     );
   }
+  if (r.record_type === "reference") return <ReferenceCard r={r} />;
   return (
     <li className="rounded-sm border border-crimson-600/40 bg-ivory-50 px-2.5 py-2">
       <div className="flex items-baseline justify-between gap-2">
@@ -69,6 +70,53 @@ export function RecordCard({ r }: { r: EvidenceRecord }) {
         <dt>Wallet</dt><dd className="mono text-ink">{r.wallet_id}</dd>
         <dt>Observed</dt><dd className="mono">{utc(r.observed_utc)}</dd>
         <dt>Source</dt><dd className="mono">{r.source}</dd>
+        <dt>Version</dt><dd className="mono">introduced in v{r.introduced_version}</dd>
+      </dl>
+    </li>
+  );
+}
+
+/** Public reference: general guidance with pinned sources. All fetched text is rendered as text, and source
+ *  URLs are shown, not linked, so nothing fetched from the web becomes clickable inside the workstation. */
+function ReferenceCard({ r }: { r: ReferenceRecord }) {
+  const d = r.details;
+  return (
+    <li className="rounded-sm border border-dashed border-cyan-700/60 bg-ivory-50 px-2.5 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="mono font-semibold text-cyan-800">{r.record_id}</span>
+        <span className="text-xs uppercase text-ink-soft">public reference · via Olostep</span>
+      </div>
+      <p className="mt-1 font-semibold text-ink">{d.title}</p>
+      <p className="mt-1 text-xs text-ink-soft">General guidance. It describes the pattern, not any wallet in this case, and is never counted as support.</p>
+      {d.summary && <p className="mt-1 text-ink">{d.summary}</p>}
+      {d.distinguishing_records.length > 0 && (
+        <>
+          <p className="mt-1.5 text-xs font-semibold text-ink">Records that would distinguish legitimate activity</p>
+          <ul className="list-disc pl-4 text-xs text-ink">{d.distinguishing_records.map((x) => <li key={x}>{x}</li>)}</ul>
+        </>
+      )}
+      {d.legitimate_indicators.length > 0 && (
+        <>
+          <p className="mt-1.5 text-xs font-semibold text-ink">Legitimate indicators</p>
+          <ul className="list-disc pl-4 text-xs text-ink">{d.legitimate_indicators.map((x) => <li key={x}>{x}</li>)}</ul>
+        </>
+      )}
+      {d.limitations && <p className="mt-1 text-xs text-ink-soft">Limitations: {d.limitations}</p>}
+      {d.not_found_fields.length > 0 && <p className="mt-1 text-xs text-ink-soft">Not verifiable by the source (NOT_FOUND): {d.not_found_fields.join(", ")}</p>}
+      <p className="mt-1.5 text-xs font-semibold text-ink">Sources pinned at retrieval</p>
+      <ul className="space-y-0.5 text-xs">
+        {d.sources.map((s) => (
+          <li key={s.url} className="mono break-all text-ink">
+            {s.url}
+            <span className="text-ink-soft">{s.status_code ? ` · HTTP ${s.status_code}` : ""}{s.markdown_sha256 ? ` · sha256 ${s.markdown_sha256.slice(0, 12)}…` : " · not pinned"}</span>
+          </li>
+        ))}
+      </ul>
+      <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-ink-soft">
+        <dt>Question sent</dt><dd className="text-ink">{d.task}</dd>
+        <dt>Retrieved</dt><dd className="mono">{utc(d.retrieved_utc)} · {d.endpoint}</dd>
+        <dt>Answer</dt><dd className="mono">{d.answer_id ?? "—"}</dd>
+        <dt>Entry hash</dt><dd className="mono break-all">{d.entry_sha256}</dd>
         <dt>Version</dt><dd className="mono">introduced in v{r.introduced_version}</dd>
       </dl>
     </li>

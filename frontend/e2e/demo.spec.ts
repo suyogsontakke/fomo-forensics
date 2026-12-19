@@ -33,7 +33,7 @@ test("registration through R05 revision, stale review, decision and report expor
   // Findings: v1 alternative is untested, R05 is nowhere.
   await page.getByRole("link", { name: "Findings", exact: true }).click();
   await expect(page.getByText("3 transfers into W-H totalling 300 TXU")).toBeVisible();
-  await expect(page.getByText("untested")).toBeVisible();
+  await expect(page.getByText("untested", { exact: true })).toBeVisible();
   await expect(page.getByText("R05")).toHaveCount(0);
 
   // Evidence board: release R05 and watch the change of mind.
@@ -76,4 +76,37 @@ test("registration through R05 revision, stale review, decision and report expor
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/cases");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("public reference (Olostep pack, fake transport) is cited as guidance, never as support", async ({ page }) => {
+  const name = `e2e_ref_${Date.now().toString(36)}`;
+  await page.goto("/register");
+  await page.getByLabel("Username").fill(name);
+  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Invite code").fill("e2e-test-invite-001");
+  await page.getByRole("button", { name: "Create analyst account" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Mission Control" })).toBeVisible();
+  await page.getByRole("button", { name: "Create synthetic case" }).click();
+  await page.getByRole("button", { name: "Investigate" }).click();
+  await expect(page.getByText(/report\.committed/)).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole("link", { name: "Evidence board", exact: true }).click();
+  await expect(page.getByText(/Release public reference/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Release P01 (expected v1)" }).click();
+  await expect(page.getByText(/v1 \(run_[0-9a-f]+\) → v2/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Public guidance added: P01/)).toBeVisible();
+  await expect(page.getByText("(status unchanged)")).toBeVisible();
+  await expect(page.getByText("public guidance", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Findings", exact: true }).click();
+  await expect(page.getByText(/never counted as support/)).toBeVisible();
+  await expect(page.getByText("untested", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open record P01" }).first().click();
+  const drawer = page.getByRole("complementary", { name: "Evidence drawer" });
+  await expect(drawer.getByText("public reference · via Olostep")).toBeVisible();
+  await expect(drawer.getByText(/https:\/\/www\.fatf-gafi\.org\/guidance/)).toBeVisible();
+  await expect(drawer.locator("a")).toHaveCount(0);
 });

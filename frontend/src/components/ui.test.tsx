@@ -26,6 +26,24 @@ describe("safe rendering", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
+  it("renders a fetched public reference as text with unlinked, pinned sources", () => {
+    render(<ul><RecordCard r={{ record_id: "P01", record_type: "reference", kind: "reference", wallet_id: null,
+      category: "typology_payment_processing", summary: "Legitimate payment processing", source: "olostep:/v1/answers",
+      observed_utc: "2026-12-19T09:00:00Z", received_utc: "2026-12-19T09:00:00Z", introduced_version: 2,
+      details: { topic: "payment_processing", title: "Legitimate payment processing", task: "generic question",
+        provider: "olostep", endpoint: "POST /v1/answers", answer_id: "answer_1", retrieved_utc: "2026-12-19T09:00:00Z",
+        summary: "<b onmouseover=alert(1)>bold</b>", legitimate_indicators: ["Merchant agreement"],
+        distinguishing_records: ["Settlement report"], limitations: null, not_found_fields: ["limitations"],
+        sources: [{ url: "https://www.fatf-gafi.org/guidance", title: "Guidance", status_code: 200, scrape_id: "s1",
+          markdown_sha256: "a".repeat(64), markdown_chars: 10 }], entry_sha256: "b".repeat(64) } }} /></ul>);
+    expect(screen.getByText("<b onmouseover=alert(1)>bold</b>")).toBeInTheDocument();
+    expect(document.querySelector("b")).toBeNull();
+    expect(screen.getByText(/https:\/\/www\.fatf-gafi\.org\/guidance/)).toBeInTheDocument();
+    expect(document.querySelector("a")).toBeNull();
+    expect(screen.getByText(/never counted as support/)).toBeInTheDocument();
+    expect(screen.getByText(/NOT_FOUND\): limitations/)).toBeInTheDocument();
+  });
+
   it("shows denied errors with code and request id", () => {
     render(<ErrorBox error={new ApiError(403, "PASSPORT_DENIED", "Denied before execution", {}, "req-9")} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Denied.");

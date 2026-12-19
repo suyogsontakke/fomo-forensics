@@ -15,6 +15,7 @@ os.environ.update({
     "JWT_SECRET": secrets.token_urlsafe(48),
     "INVITE_CODE": "e2e-test-invite-001",
     "CORS_ORIGINS": "http://127.0.0.1:8799",
+    "REFERENCE_PACK": str(work / "references" / "pack.json"),
 })
 
 from backend.config import get_settings  # noqa: E402
@@ -27,6 +28,14 @@ conn = connect(s.db_path)
 migrate(conn)
 init(conn, PassportEnv.from_settings(s))
 conn.close()
+
+# Public reference pack built from the FAKE Olostep transport used by the backend tests: no network, no credits.
+from backend import references as refs  # noqa: E402
+from backend.references.olostep import Olostep  # noqa: E402
+from backend.tests.test_references import KEY, fake_olostep  # noqa: E402
+
+with Olostep(KEY, transport=fake_olostep([])) as client:
+    refs.write_pack(s.reference_pack, refs.fetch(client, sorted(refs.CATALOG)))
 
 import uvicorn  # noqa: E402
 

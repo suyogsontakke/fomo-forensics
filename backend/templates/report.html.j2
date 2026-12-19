@@ -61,7 +61,9 @@
       {% for a in f.alternatives %}
       <li>{{ a.claim }} — <span class="badge">{{ a.status }}</span>
         {% if a.record_ids %} cites <span class="mono">{{ a.record_ids | join(", ") }}</span>{% endif %}.
-        <span class="muted">{{ a.rationale }} Distinguishing evidence: {{ a.distinguishing_evidence }}</span></li>
+        <span class="muted">{{ a.rationale }} Distinguishing evidence: {{ a.distinguishing_evidence }}</span>
+        {% if a.reference_guidance %}<br><span class="muted">Public guidance (general, not about this wallet):</span>
+        <ul>{% for g in a.reference_guidance %}<li class="muted">{{ g }}</li>{% endfor %}</ul>{% endif %}</li>
       {% else %}<li class="muted">None recorded.</li>
       {% endfor %}
     </ul>
@@ -71,6 +73,22 @@
     <ul>{% for p in f.provenance %}<li><span class="mono">{{ p.passport_id }} rev {{ p.revision }}</span> — {{ p.action }}</li>{% endfor %}</ul>
   </section>
   {% endfor %}
+
+  {% if r.references %}
+  <h2>Public references cited</h2>
+  <p class="muted">General typology guidance retrieved once by the operator with Olostep and released into this case
+  as evidence. It describes patterns in general and establishes nothing about any wallet or transfer.</p>
+  {% for ref in r.references %}
+  <section>
+    <p><span class="mono">{{ ref.record_id }}</span> — {{ ref.title }} <span class="muted">(retrieved {{ ref.retrieved_utc }},
+    {{ ref.provider }} {{ ref.endpoint }}, answer <span class="mono">{{ ref.answer_id }}</span>, released in v{{ ref.introduced_version }})</span></p>
+    <p class="muted">Question sent: {{ ref.question }}</p>
+    <p>{{ ref.summary }}</p>
+    <ul>{% for s in ref.sources %}<li class="mono">{{ s.url }}{% if s.markdown_sha256 %} · sha256 {{ s.markdown_sha256[:16] }}…{% endif %}{% if s.status_code %} · HTTP {{ s.status_code }}{% endif %}</li>{% endfor %}</ul>
+    <p class="muted mono">entry sha256 {{ ref.entry_sha256 }}</p>
+  </section>
+  {% endfor %}
+  {% endif %}
 
   <h2>Agent passports pinned for this run</h2>
   <table>

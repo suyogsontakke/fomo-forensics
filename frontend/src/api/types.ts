@@ -51,6 +51,7 @@ export interface CaseSummary {
   brief: string;
   suggested_scope: Scope;
   releasable: string[];
+  references?: ReferenceSummary[];
   released: string[];
   latest_run: RunSummary | null;
   transfer_count: number;
@@ -75,13 +76,30 @@ export interface ContextRecord {
   category: string; summary: string; source: string; observed_utc: string; received_utc: string;
   details: Record<string, unknown>; introduced_version: number;
 }
-export type EvidenceRecord = TransferRecord | ContextRecord;
+export interface ReferenceSource {
+  url: string; title: string | null; status_code: number | null; scrape_id: string | null;
+  markdown_sha256: string | null; markdown_chars: number | null;
+}
+/** Public typology guidance fetched by the operator with Olostep. General: it has no wallet. */
+export interface ReferenceRecord {
+  record_id: string; record_type: "reference"; kind: "reference"; wallet_id: null; category: string; summary: string;
+  source: string; observed_utc: string; received_utc: string; introduced_version: number;
+  details: {
+    topic: string; title: string; task: string; provider: string; endpoint: string; answer_id: string | null;
+    retrieved_utc: string; summary: string | null; legitimate_indicators: string[]; distinguishing_records: string[];
+    limitations: string | null; not_found_fields: string[]; sources: ReferenceSource[]; entry_sha256: string;
+  };
+}
+export type EvidenceRecord = TransferRecord | ContextRecord | ReferenceRecord;
+export interface ReferenceSummary { record_id: string; title: string; retrieved_utc: string; source_count: number; provider: string }
 export interface RecordsPayload { case_id: number; dataset_version: number; records: EvidenceRecord[]; missing_ids: string[] }
 
 export type AlternativeStatus = "plausible" | "contradicted" | "untested";
 export interface Alternative {
   alternative_id: string; claim: string; status: AlternativeStatus; record_ids: string[];
   supporting_ids: string[]; contradicting_ids: string[]; rationale: string; distinguishing_evidence: string;
+  /** Public references cited as guidance only; never support. */
+  reference_ids?: string[]; reference_guidance?: string[];
 }
 export interface Provenance { agent: AgentId; passport_id: string; revision: number; action: string }
 export interface Finding {

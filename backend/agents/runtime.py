@@ -80,6 +80,13 @@ class Runtime:
                               lambda: records.context_records(self._conn(), s.case_id, s.dataset_version, s.wallet),
                               record_ids=lambda r: [x["record_id"] for x in r])
 
+    def reference_records(self, agent: str) -> list[dict]:
+        """Released public references (general typology guidance, no wallet). Same records.read capability."""
+        s = self.scope
+        return self.gate.call(agent, "records.read", "reference_records",
+                              lambda: records.reference_records(self._conn(), s.case_id, s.dataset_version),
+                              record_ids=lambda r: [x["record_id"] for x in r])
+
     def wallet_history(self, agent: str) -> list[dict]:
         s = self.scope
         return self.gate.call(agent, "records.read", "wallet_history",

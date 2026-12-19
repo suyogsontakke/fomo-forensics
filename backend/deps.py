@@ -30,7 +30,7 @@ def conn_dep(request: Request) -> Iterator:
 def run_env_dep(request: Request) -> RunEnv:
     s: Settings = request.app.state.settings
     return RunEnv(db_path=s.db_path, penv=PassportEnv.from_settings(s), timeout_s=s.RUN_TIMEOUT_SECONDS,
-                  options=dict(request.app.state.run_options))
+                  options=dict(request.app.state.run_options), reference_pack=s.reference_pack)
 
 
 def penv_dep(request: Request) -> PassportEnv:

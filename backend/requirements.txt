@@ -11,6 +11,6 @@ PyJWT[crypto]==2.15.1
 cryptography==51.0.1
 argon2-cffi==25.1.0
 Jinja2==3.1.6
+httpx==0.29.0  # operator-only Olostep client (python -m backend.references)
 # tests
-httpx==0.29.0
 pytest==9.2.0

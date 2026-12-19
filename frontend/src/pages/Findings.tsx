@@ -74,6 +74,15 @@ export function FindingCard({ f, selected, onOpen }: { f: Finding; selected?: Se
               {a.contradicting_ids.length > 0 && <span>Contradicting {a.contradicting_ids.map((id) => <RecordChip key={id} id={id} onOpen={onOpen} />)}</span>}
             </div>
             <p className="mt-1 text-xs text-coal-300"><span className="text-coal-400">Would distinguish:</span> {a.distinguishing_evidence}</p>
+            {a.reference_ids && a.reference_ids.length > 0 && (
+              <div className="mt-1.5 rounded-sm border border-dashed border-cyan-700/50 px-2 py-1.5 text-xs text-coal-300">
+                <span className="text-cyan-300">Public guidance</span> {a.reference_ids.map((id) => <RecordChip key={id} id={id} onOpen={onOpen} />)}
+                <span className="text-coal-400"> (general, via Olostep; informs what to look for, never counted as support)</span>
+                {a.reference_guidance && a.reference_guidance.length > 0 && (
+                  <ul className="mt-1 list-disc pl-4">{a.reference_guidance.map((g) => <li key={g}>{g}</li>)}</ul>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>
