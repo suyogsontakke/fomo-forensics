@@ -33,7 +33,7 @@ flowchart LR
     W --> G["LangGraph workflow"]
     subgraph G["LangGraph workflow"]
       direction LR
-      L["L<br/>tracer"] --> LI["Light<br/>challenger"] --> N["Near<br/>verifier"]
+      L["L<br/>tracer + challenger"] --> N["Near<br/>verifier"]
       N -->|"failed check<br/>(max 2 retries)"| L
       N --> WA["Watari<br/>archivist"]
     end
@@ -54,7 +54,7 @@ Any denied tool call, timeout or verification that still fails after two retries
 
 - [🚀 About This Project](#-about-this-project)
 - [🌐 Olostep Integration](#-olostep-integration-agentic-arena--olostep)
-- [🤖 Agent Workflow](#-agent-workflow-l--light--near--watari)
+- [🤖 Agent Workflow](#-agent-workflow-l--near--watari)
 - [🧪 Synthetic Scenarios](#-synthetic-scenarios)
 - [🛠️ Solution Overview & Architecture](#️-solution-overview--architecture)
 - [🧰 Installation & Setup](#-installation--setup)
@@ -78,7 +78,7 @@ Any denied tool call, timeout or verification that still fails after two retries
 
 **The problem.** Hundreds of transfers can hide meaningful relationships, while shared payment hubs and incomplete histories can make legitimate activity look suspicious.
 
-**What FOMO does.** Four supervised agents trace fictional transfers, challenge their own reading with innocent explanations, recompute every number from the source records, and archive a report that a human analyst **accepts or returns**. When new evidence arrives, FOMO creates a new dataset version, runs the same scope again, shows what changed, and leaves the original report **byte-for-byte untouched**.
+**What FOMO does.** Three supervised agents trace fictional transfers, challenge their own reading with innocent explanations, recompute every number from the source records, and archive a report that a human analyst **accepts or returns**. When new evidence arrives, FOMO creates a new dataset version, runs the same scope again, shows what changed, and leaves the original report **byte-for-byte untouched**.
 
 **What it never does.** FOMO never queries real wallets, blockchains or identity services, and the investigation engine uses **no language model**: every claim is generated deterministically from records, so runs are reproducible from a scenario and seed. Findings describe observable records only. They never claim that the same funds moved, that wallets share an owner, or that anyone is guilty or innocent.
 
@@ -100,8 +100,8 @@ FOMO uses **[Olostep](https://www.olostep.com/)** as an **operator-fetched, cont
 - **Two documented endpoints.** `POST /v1/answers` returns a structured answer with sources. `POST /v1/scrapes` pins up to four cited **https** sources each, by URL, HTTP status, title and SHA-256 of the page text. The page text itself is never stored.
 - **Tamper-evident pack.** Each entry carries a SHA-256 over its whole content. An edited entry, a changed question or a non-https source is rejected when the pack loads and cannot be released.
 - **Released like evidence.** On the Evidence board an analyst releases `P01` or `P02` the same way as `R05`, which creates a new dataset version and a new run.
-- **Guidance, never proof.** **Light** attaches a matching reference to the alternative it informs, to show *which records would tell the explanations apart*. **Near** fails verification if a reference is ever used as support, or if an alternative is marked plausible without case evidence.
-- **Offline runtime.** Only the operator CLI reads `OLOSTEP_API_KEY`. The FastAPI server and all four agents never touch the network.
+- **Guidance, never proof.** **L** attaches a matching reference to the alternative it informs, to show *which records would tell the explanations apart*. **Near** fails verification if a reference is ever used as support, or if an alternative is marked plausible without case evidence.
+- **Offline runtime.** Only the operator CLI reads `OLOSTEP_API_KEY`. The FastAPI server and all three agents never touch the network.
 
 ### Run the Olostep reference CLI
 
@@ -122,17 +122,16 @@ Without a pack the app works normally; only `R05` is offered for release.
 
 ---
 
-## 🤖 Agent Workflow (L → Light → Near → Watari)
+## 🤖 Agent Workflow (L → Near → Watari)
 
 Every tool call goes through the passport gate. The gate checks the agent's Ed25519 passport, its capability and its binding to the case, run and dataset version **before** the tool runs. Allowed and denied calls are both stamped in the audit log.
 
 | Stage | Agent · Passport | Role | What it does | Capabilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **1** | **L** · `KT-L-001` | *Tracer* | Builds the transfer graph for the selected wallet and UTC window, traces time-ordered paths (≤ 3 hops, ≤ 100 paths, ≤ 168 h) and proposes candidates: **fan-in** (≥ 3 near-equal receipts from distinct senders within 60 min, then an outflow), **outflow exceeding visible inflow**, and **parallel transfers**. Every candidate cites its transfer IDs. | `graph.read` `records.read` `candidates.write` |
-| **2** | **Light** · `KT-LIGHT-002` | *Challenger* | Tests innocent explanations for each candidate, such as *routine payment processing*, *established recurring receipts* or *balance held from before the archive window*. Each one is marked **plausible** (with the supporting case records) or **untested**, and says what evidence would distinguish it. Cites Olostep guidance when it has been released. | `records.read` `candidates.read` `alternatives.write` |
-| **3** | **Near** · `KT-NEAR-003` | *Verifier* | Recomputes every count, total, direction and the exact claim text from the cited records, and checks that every ID exists in the pinned version and in scope. A failed check sends **L** back to that candidate (at most twice). Missing context becomes stated **uncertainty**, not a failure. | `records.read` `candidates.read` `alternatives.read` `findings.verify` `retry.request` |
-| **4** | **Watari** · `KT-WATARI-004` | *Archivist* | Commits findings, provenance, the report snapshot (canonical JSON + escaped HTML, SHA-256) and run completion in **one transaction**. It cannot edit source records or record review decisions. | `findings.read` `reports.write` `audit.append` |
-| **5** | **Analyst** | *Human* | Accepts or returns the **latest** completed report for the **current** dataset version. Older reports are read-only (`409 STALE_REVIEW`). | — |
+| **1** | **L** · `KT-L-001` | *Tracer* | Builds the transfer graph for the selected wallet and UTC window, traces time-ordered paths (≤ 3 hops, ≤ 100 paths, ≤ 168 h) and proposes candidates: **fan-in** (≥ 3 near-equal receipts from distinct senders within 60 min, then an outflow), **outflow exceeding visible inflow**, and **parallel transfers**. Every candidate cites its transfer IDs. It then challenges its own reading: for each candidate it tests innocent explanations such as *routine payment processing*, *established recurring receipts* or *balance held from before the archive window*. Each is marked **plausible** (with the supporting case records) or **untested**, says what evidence would distinguish it, and cites Olostep guidance when released. | `graph.read` `records.read` `candidates.write` `alternatives.write` |
+| **2** | **Near** · `KT-NEAR-003` | *Verifier* | Recomputes every count, total, direction and the exact claim text from the cited records, and checks that every ID exists in the pinned version and in scope. A failed check sends **L** back to that candidate (at most twice). Missing context becomes stated **uncertainty**, not a failure. | `records.read` `candidates.read` `alternatives.read` `findings.verify` `retry.request` |
+| **3** | **Watari** · `KT-WATARI-004` | *Archivist* | Commits findings, provenance, the report snapshot (canonical JSON + escaped HTML, SHA-256) and run completion in **one transaction**. It cannot edit source records or record review decisions. | `findings.read` `reports.write` `audit.append` |
+| **4** | **Analyst** | *Human* | Accepts or returns the **latest** completed report for the **current** dataset version. Older reports are read-only (`409 STALE_REVIEW`). | — |
 
 ---
 
@@ -168,7 +167,7 @@ Each scenario is generated from a seed (default `42`, any `0–2147483647`) and 
 | Area | Technologies | Purpose |
 | :--- | :--- | :--- |
 | **Backend** | Python 3.12, FastAPI, Uvicorn, Pydantic v2 | REST API (25 operations), strict schemas, error contract, idempotency, single-worker local serving. |
-| **Orchestration** | LangGraph | `L → Light → Near → (retry L ≤ 2 \| Watari \| fail)` state graph. |
+| **Orchestration** | LangGraph | `L → Near → (retry L ≤ 2 \| Watari \| fail)` state graph. |
 | **Analysis** | NetworkX, pandas | MultiDiGraph keyed by transaction ID; bounded time-respecting path search; pattern detection. |
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query | Case list, investigation workspace, Evidence board, Findings, Report, Agents, Evaluation, Benchmark. |
 | **Visualisation** | Cytoscape.js, React Flow, Motion | Transaction network with timeline replay, pinned evidence board, passport animations (respects reduced motion). |
@@ -184,7 +183,7 @@ Each scenario is generated from a seed (default `42`, any `0–2147483647`) and 
 backend/
   main.py              app factory, middleware, error handlers, /health, SPA serving
   workflow.py          LangGraph graph (full + baseline)
-  agents/              l.py · light.py · near.py · watari.py · facts.py · runtime.py
+  agents/              l.py · near.py · watari.py · facts.py · runtime.py
   passports/           issuer (CLI), registry (verify), gate (runtime checks)
   services/            runs, records, graph, patterns, reports, auth, idempotency, evaluation, benchmark
   references/          Olostep client + reference-pack CLI
@@ -233,7 +232,7 @@ From the repository root in **Windows PowerShell**:
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend/requirements.txt
-python -m backend.passports init          # signing key + four agent passports (idempotent)
+python -m backend.passports init          # signing key + three agent passports (idempotent)
 python -m pytest backend/tests -q
 npm --prefix frontend ci
 npm --prefix frontend run build           # type check, then production build into frontend/dist
@@ -282,7 +281,7 @@ Open **http://127.0.0.1:8000** and check **http://127.0.0.1:8000/health**: it sh
 
 1. **Cases:** click **New case**, choose *Shared payment hub*, seed `42`, then **Create case**.
 2. **Workspace:** the scope is pre-filled (`W-H`, 2026-03-14 12:00–18:00 UTC). Click **Run investigation**.
-   - The task-force panel shows **L → Light → Near → Watari** completing, and the footer shows **Passports verified**.
+   - The task-force panel shows **L → Near → Watari** completing, and the footer shows **Passports verified**.
    - Click a transfer such as `T01` in the network graph or table to open its source record. Use the timeline slider to replay the transfers in order.
 3. **Findings:** `F-01` is a *supported observation*: 300 TXU in across `T01–T03`, then 250 TXU out in `T04`. The alternative *Routine payment processing* is **untested**, and `R05` is not visible anywhere in version 1.
 4. **Evidence board:** click **R05 · Service record +** (and optionally **P01** / **P02** if you fetched the Olostep pack). FOMO creates dataset **v2** and runs the same scope again.
@@ -331,7 +330,7 @@ Base `http://127.0.0.1:8000/api`; `/health` sits at the origin. Everything excep
 
 Stored result (seed 42): **12/12** — [docs/results/evaluation_cyber01_v2_seed42.json](docs/results/evaluation_cyber01_v2_seed42.json).
 
-**Benchmark page:** compares the **baseline** (L plus a basic archive) with the **full** four-agent workflow. Both use the same fixtures, gate, tools, hardware and time limit, with no language model, serial trials in alternating order, and a fresh workspace per trial. Seeds `42–44 × 3` repetitions = 9 matched pairs ([stored result](docs/results/benchmark_seeds42-44_x3.json)):
+**Benchmark page:** compares the **baseline** (L plus a basic archive) with the **full** three-agent workflow. Both use the same fixtures, gate, tools, hardware and time limit, with no language model, serial trials in alternating order, and a fresh workspace per trial. Seeds `42–44 × 3` repetitions = 9 matched pairs ([stored result](docs/results/benchmark_seeds42-44_x3.json)):
 
 | Metric | Baseline | Full |
 | :--- | :---: | :---: |
@@ -365,7 +364,7 @@ Passports are valid for **30 days** (`PASSPORT_TTL_DAYS`). `/health` reports pas
 
 ```powershell
 python -m backend.passports list              # all revisions, status and expiry
-python -m backend.passports renew             # reissue all four passports (e.g. before expiry)
+python -m backend.passports renew             # reissue all three passports (e.g. before expiry)
 python -m backend.passports rotate near       # new revision for one agent
 python -m backend.passports rotate near --new-key   # also rotate the signing key
 python -m backend.passports revoke near       # denied from the next tool call on
